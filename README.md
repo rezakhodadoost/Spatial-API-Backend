@@ -135,3 +135,43 @@ Base URL:
 | Method | Endpoint | Description |
 |---
 
+
+
+---
+
+## Database & Spatial Layer (Task 3)
+
+The API reads neighborhoods, services and land cover from **PostgreSQL + PostGIS**.
+
+### Configuration
+
+```bash
+cp .env.example .env        # then edit .env with your own local values
+```
+
+`.env` is git-ignored. Never commit or share real credentials. Connection is
+configured with `DATABASE_URL` or `DB_HOST/DB_PORT/DB_NAME/DB_USER/DB_PASSWORD`;
+pool size and timeouts are set in `.env.example`.
+
+### Code layout
+
+| Path | Purpose |
+|---|---|
+| `config/settings.py` | Environment-based settings (validated) |
+| `backend/db/connection.py` | Connection pool, `get_connection()`, `check_database()` |
+| `backend/db/exceptions.py` | Safe, generic DB exceptions |
+| `backend/repositories/` | Parameterized read-only queries (neighborhoods, services, landcover, context) |
+| `sql/` | Reference schema + **synthetic** test fixtures |
+| `scripts/inspect_db.py` | Read-only report of the real DB structure/quality |
+| `scripts/init_test_db.py` | Load schema + fixtures into a throwaway test DB |
+| `docs/db/Database_Spatial_Report.md` | Spatial rules, SRID handling, NDVI/LST status, limitations |
+
+### Running the database tests
+
+```bash
+# Use a THROWAWAY database with PostGIS, never the real one:
+export TEST_DATABASE_URL=postgresql://user:password@localhost:5432/spatial_test
+python -m pytest tests/test_db_layer.py -v
+```
+
+Without `TEST_DATABASE_URL` the integration tests are skipped and only the unit tests run.
