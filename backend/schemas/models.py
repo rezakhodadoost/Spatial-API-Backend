@@ -285,17 +285,16 @@ class FeatureUpdate(BaseModel):
 
 class WithinBody(BaseModel):
     geometry: Geometry
-    layer_id: Optional[str] = None
+    layer_id: Optional[int] = Field(None, gt=0)
     limit: int = Field(100, ge=1, le=1000)
     offset: int = Field(0, ge=0)
 
 
 class IntersectsBody(BaseModel):
     geometry: Geometry
-    layer_id: Optional[str] = None
+    layer_id: Optional[int] = Field(None, gt=0)
     limit: int = Field(100, ge=1, le=1000)
     offset: int = Field(0, ge=0)
-
 
 class BufferBody(BaseModel):
     geometry: Geometry

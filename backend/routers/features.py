@@ -1,5 +1,5 @@
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Query, Path
 from fastapi.responses import JSONResponse
 
 from backend.schemas.models import (
@@ -20,7 +20,6 @@ from backend.services.feature_service import (
     delete_feature as service_delete_feature,
 )
 
-
 router = APIRouter(
     prefix="/api/v1/layers/{layer_id}/features",
     tags=["Features"],
@@ -38,137 +37,188 @@ def error_payload(code: str, message: str, details=None):
     }
 
 
+def database_error():
+    return JSONResponse(
+        status_code=503,
+        content=error_payload(
+            "DATABASE_UNAVAILABLE",
+            "Database service is temporarily unavailable.",
+        ),
+    )
+
+
 @router.get(
     "",
     response_model=Success[FeatureCollection],
     responses={
         400: {"model": ErrorResponse},
         404: {"model": ErrorResponse},
+        503: {"model": ErrorResponse},
     },
 )
-def list_features(
-    layer_id: str,
+async def list_features(
+    layer_id: int = Path(..., gt=0),
     bbox: str | None = None,
     category: str | None = None,
     limit: int = Query(100, ge=1, le=1000),
     offset: int = Query(0, ge=0),
 ):
-    result = service_list_features(
-        layer_id=layer_id,
-        bbox=bbox,
-        category=category,
-        limit=limit,
-        offset=offset,
-    )
-
-    if result is None:
-        return JSONResponse(
-            status_code=404,
-            content=error_payload(
-                "NOT_FOUND",
-                "Layer not found.",
-            ),
+    try:
+        result = await service_list_features(
+            layer_id=layer_id,
+            bbox=bbox,
+            category=category,
+            limit=limit,
+            offset=offset,
         )
 
-    if "error" in result:
-        error = result["error"]
+        if result is None:
+            return JSONResponse(
+                status_code=404,
+                content=error_payload("NOT_FOUND", "Layer not found."),
+            )
 
+        return result
+
+    except ValueError:
         return JSONResponse(
             status_code=400,
             content=error_payload(
-                error["code"],
-                error["message"],
-                error.get("details", []),
+                "INVALID_BBOX",
+                "Bounding box parameters are invalid.",
             ),
         )
-
-    return result
+    except RuntimeError:
+        return database_error()
 
 
 @router.get(
     "/{feature_id}",
     response_model=Success[Feature],
-    responses={404: {"model": ErrorResponse}},
+    responses={
+        404: {"model": ErrorResponse},
+        503: {"model": ErrorResponse},
+    },
 )
-def get_feature(layer_id: str, feature_id: str):
-    result = service_get_feature(layer_id, feature_id)
+async def get_feature(
+    layer_id: int = Path(..., gt=0),
+    feature_id: int = Path(..., gt=0),
+):
+    try:
+        result = await service_get_feature(layer_id, feature_id)
 
-    if result is None:
-        return JSONResponse(
-            status_code=404,
-            content=error_payload(
-                "NOT_FOUND",
-                "Feature not found.",
-            ),
-        )
+        if result is None:
+            return JSONResponse(
+                status_code=404,
+                content=error_payload("NOT_FOUND", "Feature not found."),
+            )
 
-    return {"data": result}
+        return {"data": result}
+
+    except RuntimeError:
+        return database_error()
 
 
 @router.post(
     "",
     response_model=Success[Feature],
     status_code=201,
-    responses={404: {"model": ErrorResponse}},
+    responses={
+        400: {"model": ErrorResponse},
+        404: {"model": ErrorResponse},
+        503: {"model": ErrorResponse},
+    },
 )
-def create_feature(layer_id: str, body: FeatureCreate):
-    result = service_create_feature(layer_id, body)
+async def create_feature(
+    body: FeatureCreate,
+    layer_id: int = Path(..., gt=0),
+):
+    try:
+        result = await service_create_feature(layer_id, body)
 
-    if result is None:
+        if result is None:
+            return JSONResponse(
+                status_code=404,
+                content=error_payload("NOT_FOUND", "Layer not found."),
+            )
+
+        return {"data": result}
+
+    except ValueError:
         return JSONResponse(
-            status_code=404,
+            status_code=400,
             content=error_payload(
-                "NOT_FOUND",
-                "Layer not found.",
+                "INVALID_GEOMETRY",
+                "Feature geometry does not match the layer geometry type.",
             ),
         )
-
-    return {"data": result}
+    except RuntimeError:
+        return database_error()
 
 
 @router.put(
     "/{feature_id}",
     response_model=Success[Feature],
-    responses={404: {"model": ErrorResponse}},
+    responses={
+        400: {"model": ErrorResponse},
+        404: {"model": ErrorResponse},
+        503: {"model": ErrorResponse},
+    },
 )
-def update_feature(
-    layer_id: str,
-    feature_id: str,
+async def update_feature(
     body: FeatureUpdate,
+    layer_id: int = Path(..., gt=0),
+    feature_id: int = Path(..., gt=0),
 ):
-    result = service_update_feature(
-        layer_id,
-        feature_id,
-        body,
-    )
-
-    if result is None:
-        return JSONResponse(
-            status_code=404,
-            content=error_payload(
-                "NOT_FOUND",
-                "Feature not found.",
-            ),
+    try:
+        result = await service_update_feature(
+            layer_id,
+            feature_id,
+            body,
         )
 
-    return {"data": result}
+        if result is None:
+            return JSONResponse(
+                status_code=404,
+                content=error_payload("NOT_FOUND", "Feature not found."),
+            )
+
+        return {"data": result}
+
+    except ValueError:
+        return JSONResponse(
+            status_code=400,
+            content=error_payload(
+                "INVALID_GEOMETRY",
+                "Feature geometry does not match the layer geometry type.",
+            ),
+        )
+    except RuntimeError:
+        return database_error()
 
 
 @router.delete(
     "/{feature_id}",
     response_model=Success[Deleted],
-    responses={404: {"model": ErrorResponse}},
+    responses={
+        404: {"model": ErrorResponse},
+        503: {"model": ErrorResponse},
+    },
 )
-def delete_feature(layer_id: str, feature_id: str):
-    result = service_delete_feature(layer_id, feature_id)
+async def delete_feature(
+    layer_id: int = Path(..., gt=0),
+    feature_id: int = Path(..., gt=0),
+):
+    try:
+        result = await service_delete_feature(layer_id, feature_id)
 
-    if result is None:
-        return JSONResponse(
-            status_code=404,
-            content=error_payload(
-                "NOT_FOUND",
-                "Feature not found.",
-            ),
-        )
+        if result is None:
+            return JSONResponse(
+                status_code=404,
+                content=error_payload("NOT_FOUND", "Feature not found."),
+            )
 
-    return {"data": result}
+        return {"data": result}
+
+    except RuntimeError:
+        return database_error()
