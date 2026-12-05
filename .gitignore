@@ -218,9 +218,3 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
-
-# Local test environment
-.env.test
-
-# Backup files
-*.bak
