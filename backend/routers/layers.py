@@ -1,6 +1,14 @@
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Query, Path
 from fastapi.responses import JSONResponse
+from psycopg.errors import UniqueViolation
+
+from backend.services.vector.vector_service import (
+    get_layers_from_db,
+    get_layer_from_db,
+    create_layer_in_db,
+    delete_layer_from_db,
+)
 
 from backend.schemas.models import (
     DeletedLayer,
@@ -9,13 +17,6 @@ from backend.schemas.models import (
     LayerCreate,
     Success,
     GeometryTypeLayer,
-)
-
-from backend.services.layer_service import (
-    list_layers as service_list_layers,
-    get_layer as service_get_layer,
-    create_layer as service_create_layer,
-    delete_layer as service_delete_layer,
 )
 
 
@@ -36,42 +37,61 @@ def error_payload(code: str, message: str):
     }
 
 
+def database_error():
+    return JSONResponse(
+        status_code=503,
+        content=error_payload(
+            "DATABASE_UNAVAILABLE",
+            "Database service is temporarily unavailable.",
+        ),
+    )
+
+
 @router.get(
     "",
     response_model=Success[list[Layer]],
+    responses={503: {"model": ErrorResponse}},
 )
-def list_layers(
+async def list_layers(
     limit: int = Query(20, ge=1, le=100),
     offset: int = Query(0, ge=0),
     geometry_type: GeometryTypeLayer | None = None,
 ):
-    return service_list_layers(
-        limit=limit,
-        offset=offset,
-        geometry_type=geometry_type,
-    )
+    try:
+        return await get_layers_from_db(
+            limit=limit,
+            offset=offset,
+            geometry_type=geometry_type,
+        )
+
+    except RuntimeError:
+        return database_error()
 
 
 @router.get(
     "/{layer_id}",
     response_model=Success[Layer],
-    responses={404: {"model": ErrorResponse}},
+    responses={
+        404: {"model": ErrorResponse},
+        503: {"model": ErrorResponse},
+    },
 )
-def get_layer(layer_id: str):
-    result = service_get_layer(layer_id)
+async def get_layer(
+    layer_id: int = Path(..., gt=0),
+):
+    try:
+        result = await get_layer_from_db(layer_id)
 
-    if result is None:
-        return JSONResponse(
-            status_code=404,
-            content=error_payload(
-                "NOT_FOUND",
-                "لایه یافت نشد.",
-            ),
-        )
+        if result is None:
+            return JSONResponse(
+                status_code=404,
+                content=error_payload("NOT_FOUND", "Layer not found."),
+            )
 
-    return {
-        "data": result
-    }
+        return {"data": result}
+
+    except RuntimeError:
+        return database_error()
 
 
 @router.post(
@@ -80,36 +100,48 @@ def get_layer(layer_id: str):
     status_code=201,
     responses={
         409: {"model": ErrorResponse},
-        400: {"model": ErrorResponse},
-        404: {"model": ErrorResponse},
-        422: {"model": ErrorResponse},
+        503: {"model": ErrorResponse},
     },
 )
-def create_layer(body: LayerCreate):
-    result = service_create_layer(body)
+async def create_layer(body: LayerCreate):
+    try:
+        result = await create_layer_in_db(body)
+        return {"data": result}
 
-    return {
-        "data": result
-    }
+    except UniqueViolation:
+        return JSONResponse(
+            status_code=409,
+            content=error_payload(
+                "CONFLICT",
+                "A layer with this name already exists.",
+            ),
+        )
+
+    except RuntimeError:
+        return database_error()
 
 
 @router.delete(
     "/{layer_id}",
     response_model=Success[DeletedLayer],
-    responses={404: {"model": ErrorResponse}},
+    responses={
+        404: {"model": ErrorResponse},
+        503: {"model": ErrorResponse},
+    },
 )
-def delete_layer(layer_id: str):
-    result = service_delete_layer(layer_id)
+async def delete_layer(
+    layer_id: int = Path(..., gt=0),
+):
+    try:
+        result = await delete_layer_from_db(layer_id)
 
-    if result is None:
-        return JSONResponse(
-            status_code=404,
-            content=error_payload(
-                "NOT_FOUND",
-                "لایه یافت نشد.",
-            ),
-        )
+        if result is None:
+            return JSONResponse(
+                status_code=404,
+                content=error_payload("NOT_FOUND", "Layer not found."),
+            )
 
-    return {
-        "data": result
-    }
+        return {"data": result}
+
+    except RuntimeError:
+        return database_error()
