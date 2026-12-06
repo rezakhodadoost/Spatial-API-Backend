@@ -1,5 +1,5 @@
 
-from fastapi import APIRouter, Query, Path
+from fastapi import APIRouter, Query
 from fastapi.responses import JSONResponse
 
 from backend.schemas.models import (
@@ -22,6 +22,7 @@ from backend.services.spatial_service import (
     buffer as service_buffer,
 )
 
+
 router = APIRouter(
     prefix="/api/v1/spatial",
     tags=["Spatial"],
@@ -39,112 +40,86 @@ def error_payload(code: str, message: str):
     }
 
 
-def database_error():
-    return JSONResponse(
-        status_code=503,
-        content=error_payload(
-            "DATABASE_UNAVAILABLE",
-            "Database service is temporarily unavailable.",
-        ),
-    )
-
-
 @router.get(
     "/nearby",
     response_model=Success[FeatureCollection],
-    responses={
-        404: {"model": ErrorResponse},
-        503: {"model": ErrorResponse},
-    },
+    responses={404: {"model": ErrorResponse}},
 )
-async def nearby(
+def nearby(
     lat: float = Query(..., ge=-90, le=90),
     lng: float = Query(..., ge=-180, le=180),
-    radius: float = Query(..., gt=0, le=50000),
-    layer_id: int | None = Query(None, gt=0),
+    radius: float = Query(..., gt=0, le=50000, description="متر"),
+    layer_id: str | None = None,
     category: str | None = None,
     limit: int = Query(50, ge=1, le=500),
     offset: int = Query(0, ge=0),
 ):
-    try:
-        result = await service_nearby(
-            lat=lat,
-            lng=lng,
-            radius=radius,
-            layer_id=layer_id,
-            category=category,
-            limit=limit,
-            offset=offset,
+    result = service_nearby(
+        lat=lat,
+        lng=lng,
+        radius=radius,
+        layer_id=layer_id,
+        category=category,
+        limit=limit,
+        offset=offset,
+    )
+
+    if result is None:
+        return JSONResponse(
+            status_code=404,
+            content=error_payload("NOT_FOUND", "Layer not found."),
         )
 
-        if result is None:
-            return JSONResponse(
-                status_code=404,
-                content=error_payload("NOT_FOUND", "Layer not found."),
-            )
-
-        return result
-
-    except RuntimeError:
-        return database_error()
+    return result
 
 
 @router.get(
     "/nearest",
     response_model=Success[FeatureCollection],
-    responses={
-        404: {"model": ErrorResponse},
-        503: {"model": ErrorResponse},
-    },
+    responses={404: {"model": ErrorResponse}},
 )
-async def nearest(
+def nearest(
     lat: float = Query(..., ge=-90, le=90),
     lng: float = Query(..., ge=-180, le=180),
-    layer_id: int | None = Query(None, gt=0),
+    layer_id: str | None = None,
     k: int = Query(1, ge=1, le=50),
 ):
-    try:
-        result = await service_nearest(
-            lat=lat,
-            lng=lng,
-            layer_id=layer_id,
-            k=k,
+    result = service_nearest(
+        lat=lat,
+        lng=lng,
+        layer_id=layer_id,
+        k=k,
+    )
+
+    if result is None:
+        return JSONResponse(
+            status_code=404,
+            content=error_payload("NOT_FOUND", "Layer not found."),
         )
 
-        if result is None:
-            return JSONResponse(
-                status_code=404,
-                content=error_payload("NOT_FOUND", "Layer not found."),
-            )
-
-        return result
-
-    except RuntimeError:
-        return database_error()
+    return result
 
 
 @router.post(
     "/within",
     response_model=Success[FeatureCollection],
     responses={
+        413: {"model": ErrorResponse},
+        400: {"model": ErrorResponse},
         404: {"model": ErrorResponse},
-        503: {"model": ErrorResponse},
+        422: {"model": ErrorResponse},
     },
 )
-async def within(body: WithinBody):
-    try:
-        result = await service_within(body)
+def within(body: WithinBody):
+    result = service_within(body)
 
-        if result is None:
-            return JSONResponse(
-                status_code=404,
-                content=error_payload("NOT_FOUND", "Layer not found."),
-            )
+    if result is None:
+        return JSONResponse(
+            status_code=404,
+            content=error_payload("NOT_FOUND", "Layer not found."),
+        )
 
-        return result
-
-    except RuntimeError:
-        return database_error()
+    return result
 
 
 @router.post(
@@ -152,48 +127,37 @@ async def within(body: WithinBody):
     response_model=Success[FeatureCollection],
     responses={
         404: {"model": ErrorResponse},
-        503: {"model": ErrorResponse},
+        422: {"model": ErrorResponse},
     },
 )
-async def intersects(body: IntersectsBody):
-    try:
-        result = await service_intersects(body)
+def intersects(body: IntersectsBody):
+    result = service_intersects(body)
 
-        if result is None:
-            return JSONResponse(
-                status_code=404,
-                content=error_payload("NOT_FOUND", "Layer not found."),
-            )
+    if result is None:
+        return JSONResponse(
+            status_code=404,
+            content=error_payload("NOT_FOUND", "Layer not found."),
+        )
 
-        return result
-
-    except RuntimeError:
-        return database_error()
+    return result
 
 
 @router.get(
     "/distance",
     response_model=Success[Distance],
-    responses={
-        503: {"model": ErrorResponse},
-    },
 )
-async def distance(
+def distance(
     from_lat: float = Query(..., ge=-90, le=90),
     from_lng: float = Query(..., ge=-180, le=180),
     to_lat: float = Query(..., ge=-90, le=90),
     to_lng: float = Query(..., ge=-180, le=180),
 ):
-    try:
-        return await service_distance(
-            from_lat=from_lat,
-            from_lng=from_lng,
-            to_lat=to_lat,
-            to_lng=to_lng,
-        )
-
-    except RuntimeError:
-        return database_error()
+    return service_distance(
+        from_lat=from_lat,
+        from_lng=from_lng,
+        to_lat=to_lat,
+        to_lng=to_lng,
+    )
 
 
 @router.post(
@@ -201,20 +165,9 @@ async def distance(
     response_model=Success[BufferFeature],
     responses={
         400: {"model": ErrorResponse},
-        503: {"model": ErrorResponse},
+        404: {"model": ErrorResponse},
+        422: {"model": ErrorResponse},
     },
 )
-async def buffer(body: BufferBody):
-    try:
-        return await service_buffer(body)
-
-    except ValueError:
-        return JSONResponse(
-            status_code=400,
-            content=error_payload(
-                "INVALID_GEOMETRY",
-                "Buffer geometry or parameters are invalid.",
-            ),
-        )
-    except RuntimeError:
-        return database_error()
+def buffer(body: BufferBody):
+    return service_buffer(body)

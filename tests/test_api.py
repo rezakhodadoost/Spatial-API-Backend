@@ -1,434 +1,307 @@
 
-import asyncio
-import os
-from pathlib import Path
-from uuid import uuid4
-
-import pytest
-from dotenv import load_dotenv
-
-
-# سازگاری psycopg با event loop در ویندوز
-if os.name == "nt":
-    asyncio.set_event_loop_policy(
-        asyncio.WindowsSelectorEventLoopPolicy()
-    )
-
-
-# بارگذاری تنظیمات دیتابیس تست، قبل از import کردن برنامه
-PROJECT_ROOT = Path(__file__).resolve().parents[1]
-TEST_ENV_FILE = PROJECT_ROOT / ".env.test"
-
-if not TEST_ENV_FILE.exists():
-    raise RuntimeError(
-        f".env.test was not found: {TEST_ENV_FILE}"
-    )
-
-load_dotenv(TEST_ENV_FILE, override=True)
-
-database_url = os.getenv("DATABASE_URL", "")
-
-if not database_url:
-    raise RuntimeError(
-        "DATABASE_URL is missing in .env.test"
-    )
-
-if "spatial_test_db" not in database_url:
-    raise RuntimeError(
-        "Tests must run against spatial_test_db. "
-        "Check DATABASE_URL in .env.test"
-    )
-
-
 from fastapi.testclient import TestClient
+
 from backend.main import app
 
 
-BASE_URL = "/api/v1"
+client = TestClient(app)
 
 
-@pytest.fixture(scope="module")
-def client():
-    with TestClient(app) as test_client:
-        yield test_client
+def test_health():
+    response = client.get("/api/v1/health")
+
+    assert response.status_code == 200
+    assert response.json()["success"] is True
 
 
-def response_data(response):
-    """Extract data from the standard API response envelope."""
-    body = response.json()
+def test_list_layers():
+    response = client.get("/api/v1/layers")
 
-    if isinstance(body, dict) and "data" in body:
-        return body["data"]
-
-    return body
+    assert response.status_code == 200
+    assert response.json()["success"] is True
 
 
-def create_layer(client, name=None):
-    """Create a temporary Point layer for a test."""
-    if name is None:
-        name = f"pytest_layer_{uuid4().hex[:12]}"
+def test_get_layer():
+    response = client.get("/api/v1/layers/l_01")
 
+    assert response.status_code == 200
+    assert response.json()["data"]["id"] == "l_01"
+
+
+def test_get_unknown_layer():
+    response = client.get("/api/v1/layers/unknown")
+
+    assert response.status_code == 404
+    assert response.json()["success"] is False
+
+
+def test_create_layer():
     response = client.post(
-        f"{BASE_URL}/layers",
+        "/api/v1/layers",
         json={
-            "name": name,
-            "description": "Automated test layer",
+            "name": "Test Layer",
             "geometry_type": "Point",
             "srid": 4326,
         },
     )
 
-    assert response.status_code in (200, 201), response.text
-
-    data = response_data(response)
-    assert "id" in data, response.text
-
-    return data
+    assert response.status_code == 201
+    assert response.json()["data"]["name"] == "Test Layer"
 
 
-@pytest.fixture
-def test_layer(client):
-    """Create and automatically remove a temporary layer."""
-    layer = create_layer(client)
+def test_list_features():
+    response = client.get("/api/v1/layers/l_01/features")
 
-    yield layer
+    assert response.status_code == 200
+    assert response.json()["data"]["type"] == "FeatureCollection"
 
-    layer_id = layer["id"]
-    cleanup_response = client.delete(
-        f"{BASE_URL}/layers/{layer_id}"
+
+def test_get_feature():
+    response = client.get(
+        "/api/v1/layers/l_01/features/f_1001"
     )
 
-    assert cleanup_response.status_code in (
-        200,
-        204,
-        404,
-    ), cleanup_response.text
+    assert response.status_code == 200
+    assert response.json()["data"]["id"] == "f_1001"
 
 
-def create_feature(client, layer_id, name=None):
-    """Create a Point feature inside the given layer."""
-    if name is None:
-        name = f"pytest_feature_{uuid4().hex[:8]}"
+def test_invalid_bbox():
+    response = client.get(
+        "/api/v1/layers/l_01/features?bbox=invalid"
+    )
 
+    assert response.status_code == 400
+    assert response.json()["error"]["code"] == "INVALID_BBOX"
+
+
+def test_nearby():
+    response = client.get(
+        "/api/v1/spatial/nearby",
+        params={
+            "lat": 35.6892,
+            "lng": 51.389,
+            "radius": 1000,
+        },
+    )
+
+    assert response.status_code == 200
+    assert response.json()["success"] is True
+
+
+def test_nearest():
+    response = client.get(
+        "/api/v1/spatial/nearest",
+        params={
+            "lat": 35.6892,
+            "lng": 51.389,
+        },
+    )
+
+    assert response.status_code == 200
+
+
+def test_distance():
+    response = client.get(
+        "/api/v1/spatial/distance",
+        params={
+            "from_lat": 35.6892,
+            "from_lng": 51.389,
+            "to_lat": 35.7,
+            "to_lng": 51.4,
+        },
+    )
+
+    assert response.status_code == 200
+    assert response.json()["data"]["distance_m"] > 0
+
+
+def test_buffer():
     response = client.post(
-        f"{BASE_URL}/layers/{layer_id}/features",
+        "/api/v1/spatial/buffer",
+        json={
+            "geometry": {
+                "type": "Point",
+                "coordinates": [51.389, 35.6892],
+            },
+            "distance": 500,
+        },
+    )
+
+    assert response.status_code == 200
+    assert response.json()["data"]["type"] == "Feature"
+
+
+def test_delete_layer():
+    response = client.delete("/api/v1/layers/l_01")
+
+    assert response.status_code == 200
+    assert response.json()["data"]["deleted"] is True
+
+
+def test_create_feature():
+    response = client.post(
+        "/api/v1/layers/l_01/features",
         json={
             "type": "Feature",
             "geometry": {
                 "type": "Point",
                 "coordinates": [51.389, 35.6892],
             },
-            "properties": {
-                "name": name,
-                "category": "test",
-            },
+            "properties": {"name": "Test"},
         },
     )
 
-    assert response.status_code in (200, 201), response.text
-
-    return response_data(response)
-
-
-# ---------------------------------------------------------
-# Health
-# ---------------------------------------------------------
-
-def test_health(client):
-    response = client.get(f"{BASE_URL}/health")
-
-    assert response.status_code == 200
-
-    data = response_data(response)
-    assert isinstance(data, dict)
+    assert response.status_code == 201
+    assert response.json()["success"] is True
 
 
-# ---------------------------------------------------------
-# Layers
-# ---------------------------------------------------------
-
-def test_create_layer(client):
-    name = f"pytest_create_{uuid4().hex[:10]}"
-
-    response = client.post(
-        f"{BASE_URL}/layers",
-        json={
-            "name": name,
-            "description": "Layer creation test",
-            "geometry_type": "Point",
-            "srid": 4326,
-        },
-    )
-
-    assert response.status_code in (200, 201), response.text
-
-    data = response_data(response)
-    assert data["name"] == name
-    assert data["geometry_type"] == "Point"
-
-    layer_id = data["id"]
-
-    # پاک‌سازی لایه‌ای که در این تست ساخته شد
-    delete_response = client.delete(
-        f"{BASE_URL}/layers/{layer_id}"
-    )
-    assert delete_response.status_code in (200, 204), (
-        delete_response.text
-    )
-
-
-def test_list_layers(client):
-    response = client.get(f"{BASE_URL}/layers")
-
-    assert response.status_code == 200
-
-    data = response_data(response)
-    assert isinstance(data, (list, dict))
-
-
-def test_get_layer(client, test_layer):
-    layer_id = test_layer["id"]
-
-    response = client.get(
-        f"{BASE_URL}/layers/{layer_id}"
-    )
-
-    assert response.status_code == 200
-
-    data = response_data(response)
-    assert str(data["id"]) == str(layer_id)
-
-
-def test_delete_layer(client):
-    layer = create_layer(client)
-    layer_id = layer["id"]
-
-    response = client.delete(
-        f"{BASE_URL}/layers/{layer_id}"
-    )
-
-    assert response.status_code in (200, 204), response.text
-
-    get_response = client.get(
-        f"{BASE_URL}/layers/{layer_id}"
-    )
-
-    assert get_response.status_code == 404
-
-
-def test_create_layer_validation(client):
-    response = client.post(
-        f"{BASE_URL}/layers",
-        json={
-            "name": "",
-            "description": "Invalid layer",
-            "geometry_type": "InvalidGeometry",
-            "srid": 4326,
-        },
-    )
-
-    assert response.status_code == 422
-
-
-# ---------------------------------------------------------
-# Features
-# ---------------------------------------------------------
-
-def test_create_feature(client, test_layer):
-    layer_id = test_layer["id"]
-
-    feature = create_feature(client, layer_id)
-
-    assert feature is not None
-    assert "id" in feature
-
-
-def test_list_features(client, test_layer):
-    layer_id = test_layer["id"]
-
-    create_feature(client, layer_id)
-
-    response = client.get(
-        f"{BASE_URL}/layers/{layer_id}/features"
-    )
-
-    assert response.status_code == 200
-
-    data = response_data(response)
-    assert isinstance(data, dict)
-    assert data.get("type") == "FeatureCollection"
-    assert isinstance(data.get("features"), list)
-    assert len(data["features"]) >= 1
-
-
-def test_get_feature(client, test_layer):
-    layer_id = test_layer["id"]
-    feature = create_feature(client, layer_id)
-    feature_id = feature["id"]
-
-    response = client.get(
-        f"{BASE_URL}/layers/{layer_id}/features/{feature_id}"
-    )
-
-    assert response.status_code == 200
-
-    data = response_data(response)
-    assert str(data["id"]) == str(feature_id)
-
-
-def test_update_feature(client, test_layer):
-    layer_id = test_layer["id"]
-    feature = create_feature(client, layer_id)
-    feature_id = feature["id"]
-
+def test_update_feature():
     response = client.put(
-        f"{BASE_URL}/layers/{layer_id}/features/{feature_id}",
+        "/api/v1/layers/l_01/features/f_1001",
+        json={"properties": {"name": "Updated"}},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["success"] is True
+
+
+def test_delete_feature():
+    response = client.delete(
+        "/api/v1/layers/l_01/features/f_1001"
+    )
+
+    assert response.status_code == 200
+    assert response.json()["data"]["deleted"] is True
+
+
+def test_within():
+    response = client.post(
+        "/api/v1/spatial/within",
         json={
-            "properties": {
-                "name": "Updated test feature",
-                "category": "updated",
+            "geometry": {
+                "type": "Point",
+                "coordinates": [51.389, 35.6892],
             }
         },
     )
 
-    assert response.status_code == 200, response.text
-
-    data = response_data(response)
-    assert data["properties"]["name"] == "Updated test feature"
+    assert response.status_code == 200
+    assert response.json()["data"]["type"] == "FeatureCollection"
 
 
-def test_delete_feature(client, test_layer):
-    layer_id = test_layer["id"]
-    feature = create_feature(client, layer_id)
-    feature_id = feature["id"]
-
-    response = client.delete(
-        f"{BASE_URL}/layers/{layer_id}/features/{feature_id}"
-    )
-
-    assert response.status_code in (200, 204), response.text
-
-    get_response = client.get(
-        f"{BASE_URL}/layers/{layer_id}/features/{feature_id}"
-    )
-
-    assert get_response.status_code == 404
-
-
-# ---------------------------------------------------------
-# Spatial operations
-# ---------------------------------------------------------
-
-def test_distance(client):
-    response = client.get(
-        f"{BASE_URL}/spatial/distance",
-        params={
-            "from_lat": 35.6892,
-            "from_lng": 51.389,
-            "to_lat": 35.7000,
-            "to_lng": 51.4000,
+def test_intersects():
+    response = client.post(
+        "/api/v1/spatial/intersects",
+        json={
+            "geometry": {
+                "type": "Point",
+                "coordinates": [51.389, 35.6892],
+            }
         },
     )
 
-    assert response.status_code == 200, response.text
+    assert response.status_code == 200
+    assert response.json()["data"]["type"] == "FeatureCollection"
 
-    data = response_data(response)
-    assert data is not None
-
-
-def test_buffer(client):
+def test_invalid_feature_coordinates():
     response = client.post(
-        f"{BASE_URL}/spatial/buffer",
+        "/api/v1/layers/l_01/features",
+        json={
+            "type": "Feature",
+            "geometry": {
+                "type": "Point",
+                "coordinates": [250, 35.6892],
+            },
+            "properties": {"name": "Invalid Point"},
+        },
+    )
+
+    assert response.status_code == 422
+    assert response.json()["success"] is False
+    assert response.json()["error"]["code"] == "VALIDATION_ERROR"
+
+
+def test_nearby_invalid_radius():
+    response = client.get(
+        "/api/v1/spatial/nearby",
+        params={
+            "lat": 35.6892,
+            "lng": 51.389,
+            "radius": 0,
+        },
+    )
+
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "VALIDATION_ERROR"
+
+
+def test_nearest_invalid_k():
+    response = client.get(
+        "/api/v1/spatial/nearest",
+        params={
+            "lat": 35.6892,
+            "lng": 51.389,
+            "k": 0,
+        },
+    )
+
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "VALIDATION_ERROR"
+
+
+def test_buffer_invalid_distance():
+    response = client.post(
+        "/api/v1/spatial/buffer",
         json={
             "geometry": {
                 "type": "Point",
                 "coordinates": [51.389, 35.6892],
             },
-            "distance": 100,
+            "distance": 0,
         },
-    )
-
-    assert response.status_code == 200, response.text
-
-    data = response_data(response)
-    assert data is not None
-
-
-def test_within(client, test_layer):
-    layer_id = test_layer["id"]
-    create_feature(client, layer_id)
-
-    response = client.post(
-        f"{BASE_URL}/spatial/within",
-        json={
-            "geometry": {
-                "type": "Polygon",
-                "coordinates": [[
-                    [51.38, 35.68],
-                    [51.40, 35.68],
-                    [51.40, 35.70],
-                    [51.38, 35.70],
-                    [51.38, 35.68],
-                ]],
-            },
-            "layer_id": int(layer_id),
-            "limit": 100,
-            "offset": 0,
-        },
-    )
-
-    assert response.status_code == 200, response.text
-
-
-def test_intersects(client, test_layer):
-    layer_id = test_layer["id"]
-    create_feature(client, layer_id)
-
-    response = client.post(
-        f"{BASE_URL}/spatial/intersects",
-        json={
-            "geometry": {
-                "type": "Polygon",
-                "coordinates": [[
-                    [51.38, 35.68],
-                    [51.40, 35.68],
-                    [51.40, 35.70],
-                    [51.38, 35.70],
-                    [51.38, 35.68],
-                ]],
-            },
-            "layer_id": int(layer_id),
-            "limit": 100,
-            "offset": 0,
-        },
-    )
-
-    assert response.status_code == 200, response.text
-
-
-# ---------------------------------------------------------
-# HTTP and validation errors
-# ---------------------------------------------------------
-
-def test_get_nonexistent_layer(client):
-    response = client.get(
-        f"{BASE_URL}/layers/999999999"
-    )
-
-    assert response.status_code == 404
-
-
-def test_invalid_layer_id(client):
-    response = client.get(
-        f"{BASE_URL}/layers/invalid"
     )
 
     assert response.status_code == 422
+    assert response.json()["error"]["code"] == "VALIDATION_ERROR"
 
 
-def test_method_not_allowed(client):
-    response = client.patch(
-        f"{BASE_URL}/health"
+def test_buffer_invalid_segments():
+    response = client.post(
+        "/api/v1/spatial/buffer",
+        json={
+            "geometry": {
+                "type": "Point",
+                "coordinates": [51.389, 35.6892],
+            },
+            "distance": 500,
+            "segments": 2,
+        },
     )
 
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "VALIDATION_ERROR"
+
+
+def test_update_feature_empty_body():
+    response = client.put(
+        "/api/v1/layers/l_01/features/f_1001",
+        json={},
+    )
+
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "VALIDATION_ERROR"
+
+def test_get_unknown_feature():
+    response = client.get(
+        "/api/v1/layers/l_01/features/unknown_feature"
+    )
+
+    assert response.status_code == 404
+    assert response.json()["success"] is False
+    assert response.json()["error"]["code"] == "NOT_FOUND"
+def test_method_not_allowed():
+    response = client.post("/api/v1/health")
+
     assert response.status_code == 405
+    assert response.json()["success"] is False
+    assert response.json()["error"]["code"] == "METHOD_NOT_ALLOWED"

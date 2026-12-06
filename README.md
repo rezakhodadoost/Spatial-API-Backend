@@ -133,50 +133,77 @@ Base URL:
 ### Features
 
 | Method | Endpoint | Description |
-|---|---|---|
-| GET | `/layers/{layer_id}/features` | List features (`bbox`, `category`, `limit`, `offset`) |
-| GET | `/layers/{layer_id}/features/{feature_id}` | Get a feature |
-| POST | `/layers/{layer_id}/features` | Create a feature |
-| PUT | `/layers/{layer_id}/features/{feature_id}` | Update a feature |
-| DELETE | `/layers/{layer_id}/features/{feature_id}` | Delete a feature |
+|---
 
-### Spatial (generic)
 
-`GET /spatial/nearby`, `GET /spatial/nearest`, `POST /spatial/within`, `POST /spatial/intersects`,
-`GET /spatial/distance`, `POST /spatial/buffer` — see `docs/api/API_Documentation.md`.
 
-### Tehran Spatial Context (Task 3)
+---
 
-| Method | Endpoint | Description |
-|---|---|---|
-| GET | `/health` | API status + database status (`ok` / `not_configured` / `unavailable`) |
-| GET | `/neighborhoods` | Neighborhoods as GeoJSON FeatureCollection (`bbox`, `q`, `limit`, `offset`, `include_geometry`, `crs`) |
-| GET | `/neighborhoods/{neighborhood_id}` | One neighborhood |
-| GET | `/services` | Urban services (`bbox`, `category`, `neighborhood_id`, `q`, `limit`, `offset`, `crs`) |
-| GET | `/landcover` | Land cover (`bbox`, `class`, `date` or `start_date`+`end_date`, `limit`, `offset`, `crs`) |
-| GET | `/context?lat=&lon=` | Neighborhood, land cover and NDVI/LST summary for a point (optional `date`) |
+## Database & Spatial Layer (Task 3)
 
-Details, error codes and examples: `docs/api/API_Documentation.md` (section 11).
+The API reads neighborhoods, services and land cover from **PostgreSQL + PostGIS**.
 
-## Running the Tests
+### Configuration
 
 ```bash
-python -m pytest -q
+cp .env.example .env        # then edit .env with your own local values
 ```
 
-Tests of the Task 3 endpoints use a fake repository (`tests/conftest.py`), so no database is needed.
-The fake data lives only inside the tests and is never served by the real API.
+`.env` is git-ignored. Never commit or share real credentials. Connection is
+configured with `DATABASE_URL` or `DB_HOST/DB_PORT/DB_NAME/DB_USER/DB_PASSWORD`;
+pool size and timeouts are set in `.env.example`.
 
-## Database Layer
+### Code layout
 
-`backend/db/repository.py` defines the contract (`SpatialRepository`) between the HTTP layer and the
-PostGIS layer. Until a real implementation is wired in `backend/db/dependencies.py`, `/health` reports
-`database: "not_configured"` and the data endpoints return a controlled `503 SERVICE_UNAVAILABLE`.
+| Path | Purpose |
+|---|---|
+| `config/settings.py` | Environment-based settings (validated) |
+| `backend/db/connection.py` | Connection pool, `get_connection()`, `check_database()` |
+| `backend/db/exceptions.py` | Safe, generic DB exceptions |
+| `backend/repositories/` | Parameterized read-only queries (neighborhoods, services, landcover, context) |
+| `sql/` | Reference schema + **synthetic** test fixtures |
+| `scripts/inspect_db.py` | Read-only report of the real DB structure/quality |
+| `scripts/init_test_db.py` | Load schema + fixtures into a throwaway test DB |
+| `docs/db/Database_Spatial_Report.md` | Spatial rules, SRID handling, NDVI/LST status, limitations |
 
-## Configuration
+### Running the database tests
 
-| Variable | Default | Description |
-|---|---|---|
-| `STUDY_AREA_BBOX` | `51.05,35.50,51.75,35.90` | `minLon,minLat,maxLon,maxLat` of the study area (Tehran) used to validate coordinates |
+```bash
+# Use a THROWAWAY database with PostGIS, never the real one:
+export TEST_DATABASE_URL=postgresql://user:password@localhost:5432/spatial_test
+python -m pytest tests/test_db_layer.py -v
+```
 
-Never commit credentials or a real `.env` file (`.env` is in `.gitignore`).
+Without `TEST_DATABASE_URL` the integration tests are skipped and only the unit tests run.
+
+---
+
+## Land cover, NDVI and LST (Task 4)
+
+New endpoints (details and real sample responses: `docs/spatial/Task4_Landcover_NDVI_LST.md`, `docs/spatial/Task4_Examples.md`):
+
+| Endpoint | Purpose |
+|---|---|
+| `GET /api/v1/landcover?lat=&lon=` | Class of the raster pixel at a point |
+| `GET /api/v1/landcover?bbox=&class=&date=&limit=&offset=` | GeoJSON `FeatureCollection` of land-cover polygons |
+| `GET /api/v1/landcover/classes` | Classification table |
+| `GET /api/v1/ndvi` / `GET /api/v1/lst` | Point value or bbox statistics (LST in degrees Celsius) |
+
+* `bbox` order is **`maxLat,maxLon,minLat,minLon`** (EPSG:4326 degrees).
+* GeoJSON coordinates are `[longitude, latitude]` (EPSG:4326).
+* Dates: `date=YYYY-MM-DD` or `date_from` / `date_to` (inclusive).
+* If a raster table or data is missing, the response says so (`status: no_data_source | out_of_coverage | nodata | ...`); no values are ever invented.
+
+```bash
+curl "http://localhost:8000/api/v1/landcover?lat=35.65&lon=51.32"
+curl "http://localhost:8000/api/v1/landcover?bbox=35.70,51.40,35.60,51.30&class=10&limit=50"
+curl "http://localhost:8000/api/v1/ndvi?bbox=35.70,51.40,35.60,51.30&date_from=2025-06-01&date_to=2025-06-30"
+```
+
+Try it with synthetic fixtures on a throwaway database:
+
+```bash
+export TEST_DATABASE_URL=postgresql://user:password@localhost:5432/spatial_test
+python -m scripts.init_test_db --with-raster
+python -m pytest tests -v
+```

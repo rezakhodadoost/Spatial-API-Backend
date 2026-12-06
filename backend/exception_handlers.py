@@ -4,6 +4,14 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from backend.api_errors import ApiError
+from backend.db.exceptions import (
+    DataIntegrityError,
+    DatabaseError,
+    DatabaseNotConfiguredError,
+    DatabaseUnavailableError,
+)
+
 
 def error_payload(code: str, message: str, details: list[dict] | None = None):
     return {
@@ -61,6 +69,27 @@ async def http_exception_handler(request: Request, exc: StarletteHTTPException):
     )
 
 
+async def api_error_handler(request: Request, exc: ApiError):
+    return JSONResponse(
+        status_code=exc.status_code,
+        content=error_payload(exc.code, exc.message, exc.details),
+    )
+
+
+async def database_error_handler(request: Request, exc: DatabaseError):
+    """Map database-layer errors to safe, generic responses (no internals leaked)."""
+    if isinstance(exc, (DatabaseUnavailableError, DatabaseNotConfiguredError)):
+        status, code = 503, "DATABASE_UNAVAILABLE"
+        message = "The database is temporarily unavailable."
+    elif isinstance(exc, DataIntegrityError):
+        status, code = 500, "DATA_INCONSISTENT"
+        message = "Stored data is inconsistent for this request."
+    else:
+        status, code = 500, "DATABASE_ERROR"
+        message = "The request could not be completed."
+    return JSONResponse(status_code=status, content=error_payload(code, message))
+
+
 def register_exception_handlers(app: FastAPI):
     app.add_exception_handler(
         RequestValidationError,
@@ -71,3 +100,6 @@ def register_exception_handlers(app: FastAPI):
         StarletteHTTPException,
         http_exception_handler,
     )
+
+    app.add_exception_handler(ApiError, api_error_handler)
+    app.add_exception_handler(DatabaseError, database_error_handler)
