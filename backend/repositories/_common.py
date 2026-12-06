@@ -106,3 +106,64 @@ def table_exists(conn: Connection, schema: str, table: str) -> bool:
         (f'"{schema}"."{table}"',),
     ).fetchone()
     return bool(row and row["present"])
+
+
+def get_raster_srid(conn: Connection, schema: str, table: str, column: str) -> int:
+    """SRID of a raster column (cached). One CRS per raster table is assumed."""
+    key = (schema, table, column)
+    with _srid_lock:
+        cached = _srid_cache.get(key)
+    if cached is not None:
+        return cached
+
+    srid = 0
+    row = conn.execute(
+        "SELECT srid FROM raster_columns "
+        "WHERE r_table_schema = %s AND r_table_name = %s AND r_raster_column = %s",
+        (schema, table, column),
+    ).fetchone()
+    if row:
+        srid = int(row["srid"] or 0)
+    if srid == 0:
+        row = conn.execute(
+            sql.SQL("SELECT ST_SRID({c}) AS srid FROM {t} WHERE {c} IS NOT NULL LIMIT 1").format(
+                c=sql.Identifier(column), t=table_ident(schema, table)
+            )
+        ).fetchone()
+        if row:
+            srid = int(row["srid"] or 0)
+    if srid == 0:
+        raise DatabaseQueryError("Raster SRID is unknown for the requested layer.")
+
+    with _srid_lock:
+        _srid_cache[key] = srid
+    return srid
+
+
+def bbox_expr(srid: int) -> sql.Composable:
+    """Envelope expression in the layer SRID (params: min_lon, min_lat, max_lon, max_lat)."""
+    base = sql.SQL("ST_MakeEnvelope(%s, %s, %s, %s, {})").format(sql.Literal(API_SRID))
+    if srid == API_SRID:
+        return base
+    return sql.SQL("ST_Transform({}, {})").format(base, sql.Literal(srid))
+
+
+def date_clause(column: str, flt) -> tuple[sql.Composable, list]:
+    """Return (" AND col >= %s AND col <= %s", params) for an inclusive window."""
+    if flt is None or not flt.active:
+        return sql.SQL(""), []
+    parts, params = [], []
+    if flt.start is not None:
+        parts.append(sql.SQL(" AND {} >= %s").format(sql.Identifier(column)))
+        params.append(flt.start)
+    if flt.end is not None:
+        parts.append(sql.SQL(" AND {} <= %s").format(sql.Identifier(column)))
+        params.append(flt.end)
+    return sql.Composed(parts), params
+
+
+def table_has_rows(conn: Connection, schema: str, table: str) -> bool:
+    row = conn.execute(
+        sql.SQL("SELECT EXISTS (SELECT 1 FROM {}) AS present").format(table_ident(schema, table))
+    ).fetchone()
+    return bool(row and row["present"])

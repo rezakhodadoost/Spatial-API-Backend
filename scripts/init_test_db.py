@@ -24,6 +24,7 @@ SQL_DIR = Path(__file__).resolve().parent.parent / "sql"
 def main() -> int:
     load_dotenv()
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--with-raster", action="store_true", help="also create raster tables + synthetic raster fixtures (Task 4)")
     parser.add_argument("--with-zonal", action="store_true", help="also create optional NDVI/LST zonal tables (empty)")
     args = parser.parse_args()
 
@@ -36,6 +37,8 @@ def main() -> int:
     if args.with_zonal:
         files.append("schema_zonal_optional.sql")
     files.append("sample_data_TEST_ONLY.sql")
+    if args.with_raster:
+        files += ["schema_raster.sql", "sample_raster_TEST_ONLY.sql"]
 
     with psycopg.connect(url) as conn:
         for name in files:

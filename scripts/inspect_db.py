@@ -88,6 +88,37 @@ def inspect_table(conn, schema: str, table: str, geom_col: str, required: list[s
     return out
 
 
+def inspect_raster(conn, schema: str, table: str, col: str, label: str) -> list[str]:
+    """Raster layer checks: existence, rows, CRS uniformity, NoData defined, pixel size, extent."""
+    out = [f"### `{schema}.{table}` ({label}, raster)"]
+    exists = conn.execute("SELECT to_regclass(%s) IS NOT NULL AS p", (f'"{schema}"."{table}"',)).fetchone()["p"]
+    if not exists:
+        out.append("- **MISSING**: table does not exist (the API reports status `no_data_source`).\n")
+        return out
+    tbl = sql.SQL("{}.{}").format(sql.Identifier(schema), sql.Identifier(table))
+    c = sql.Identifier(col)
+    r = conn.execute(sql.SQL(
+        "SELECT COUNT(*) AS n, COUNT(DISTINCT ST_SRID({c})) AS srids, MIN(ST_SRID({c})) AS srid, "
+        "COUNT(*) FILTER (WHERE ST_BandNoDataValue({c}, 1) IS NULL) AS no_nodata, "
+        "MIN(ST_PixelWidth({c})) AS px_min, MAX(ST_PixelWidth({c})) AS px_max, "
+        "COUNT(DISTINCT ST_BandPixelType({c}, 1)) AS ptypes, "
+        "ST_AsText(ST_Extent(ST_ConvexHull({c}))) AS extent FROM {t}").format(c=c, t=tbl)).fetchone()
+    out.append(f"- tiles: {r['n']}")
+    if r["n"]:
+        out.append(f"- CRS: EPSG:{r['srid']}" + ("  **(MIXED CRS in one table: not supported)**" if r["srids"] > 1 else ""))
+        out.append(f"- pixel size (CRS units): {r['px_min']} .. {r['px_max']}")
+        out.append(f"- distinct pixel types: {r['ptypes']}")
+        out.append(f"- tiles whose band 1 has NO NoData value: {r['no_nodata']}" + ("  **(define NoData, the API relies on it)**" if r["no_nodata"] else ""))
+        out.append(f"- extent (raster CRS): {r['extent']}")
+        cols = {x["column_name"] for x in q(conn, "SELECT column_name FROM information_schema.columns WHERE table_schema=%s AND table_name=%s", (schema, table))}
+        for dc in ("observation_date", "source_date"):
+            if dc in cols:
+                d = conn.execute(sql.SQL("SELECT MIN({d}) AS a, MAX({d}) AS b, COUNT(DISTINCT {d}) AS n FROM {t}").format(d=sql.Identifier(dc), t=tbl)).fetchone()
+                out.append(f"- `{dc}`: {d['a']} .. {d['b']} ({d['n']} distinct)")
+    out.append("")
+    return out
+
+
 def main() -> int:
     try:
         s = get_settings()
@@ -112,6 +143,9 @@ def main() -> int:
             for label, table in (("NDVI", s.ndvi_table), ("LST", s.lst_table)):
                 print(f"## {label} (optional)")
                 print("\n".join(inspect_table(conn, s.db_schema, table, s.geom_column, None)))
+            print("## Raster layers (Task 4)")
+            for label, table in (("land cover", s.landcover_raster_table), ("NDVI", s.ndvi_raster_table), ("LST", s.lst_raster_table)):
+                print("\n".join(inspect_raster(conn, s.db_schema, table, s.raster_column, label)))
     except psycopg.Error as exc:
         # Do not print the driver message: it may contain host/user details.
         print(f"Database error ({type(exc).__name__}). Check connection settings.", file=sys.stderr)

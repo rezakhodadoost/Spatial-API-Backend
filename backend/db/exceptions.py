@@ -20,3 +20,7 @@ class DatabaseUnavailableError(DatabaseError):
 
 class DatabaseQueryError(DatabaseError):
     """A query failed (bad schema, timeout, internal DB error, ...)."""
+
+
+class DataIntegrityError(DatabaseError):
+    """Stored data is inconsistent (e.g. mixed units/scales inside one observation)."""

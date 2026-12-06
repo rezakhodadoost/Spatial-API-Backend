@@ -35,6 +35,19 @@ def _identifier(name: str, default: str) -> str:
     return value
 
 
+def _float(name: str, default: float, minimum: float = 0.0) -> float:
+    raw = os.getenv(name)
+    if raw is None or raw.strip() == "":
+        return default
+    try:
+        value = float(raw)
+    except ValueError as exc:
+        raise ConfigError(f"{name} must be a number.") from exc
+    if not value > minimum:
+        raise ConfigError(f"{name} must be > {minimum}.")
+    return value
+
+
 def _int(name: str, default: int, minimum: int = 0) -> int:
     raw = os.getenv(name)
     if raw is None or raw.strip() == "":
@@ -70,6 +83,15 @@ class Settings:
     geom_column: str
     ndvi_table: str
     lst_table: str
+
+    # Raster layers (Task 4)
+    landcover_raster_table: str
+    ndvi_raster_table: str
+    lst_raster_table: str
+    landcover_classes_table: str
+    raster_column: str
+    landcover_max_bbox_deg2: float
+    index_max_bbox_deg2: float
 
     def conninfo(self) -> str:
         """Return a libpq connection string (never log this value)."""
@@ -130,6 +152,13 @@ def get_settings() -> Settings:
         geom_column=_identifier("DB_GEOM_COLUMN", "geom"),
         ndvi_table=_identifier("DB_NDVI_TABLE", "ndvi_zonal_stats"),
         lst_table=_identifier("DB_LST_TABLE", "lst_zonal_stats"),
+        landcover_raster_table=_identifier("DB_LANDCOVER_RASTER_TABLE", "landcover_raster"),
+        ndvi_raster_table=_identifier("DB_NDVI_RASTER_TABLE", "ndvi_raster"),
+        lst_raster_table=_identifier("DB_LST_RASTER_TABLE", "lst_raster"),
+        landcover_classes_table=_identifier("DB_LANDCOVER_CLASSES_TABLE", "landcover_classes"),
+        raster_column=_identifier("DB_RASTER_COLUMN", "rast"),
+        landcover_max_bbox_deg2=_float("LANDCOVER_MAX_BBOX_DEG2", 0.25),
+        index_max_bbox_deg2=_float("INDEX_MAX_BBOX_DEG2", 1.0),
     )
 
 
