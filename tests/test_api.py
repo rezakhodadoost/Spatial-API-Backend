@@ -3,7 +3,7 @@ import asyncio
 import os
 from pathlib import Path
 from uuid import uuid4
-
+import backend.services.context_service as context_service
 import pytest
 from dotenv import load_dotenv
 
@@ -63,8 +63,7 @@ def response_data(response):
     return body
 
 
-def create_layer(client, name=None):
-    """Create a temporary Point layer for a test."""
+def create_layer(client, name=None, geometry_type="Point"):
     if name is None:
         name = f"pytest_layer_{uuid4().hex[:12]}"
 
@@ -73,7 +72,7 @@ def create_layer(client, name=None):
         json={
             "name": name,
             "description": "Automated test layer",
-            "geometry_type": "Point",
+            "geometry_type": geometry_type,
             "srid": 4326,
         },
     )
@@ -84,7 +83,6 @@ def create_layer(client, name=None):
     assert "id" in data, response.text
 
     return data
-
 
 @pytest.fixture
 def test_layer(client):
@@ -134,6 +132,7 @@ def create_feature(client, layer_id, name=None):
 # Health
 # ---------------------------------------------------------
 
+
 def test_health(client):
     response = client.get(f"{BASE_URL}/health")
 
@@ -146,6 +145,7 @@ def test_health(client):
 # ---------------------------------------------------------
 # Layers
 # ---------------------------------------------------------
+
 
 def test_create_layer(client):
     name = f"pytest_create_{uuid4().hex[:10]}"
@@ -234,6 +234,7 @@ def test_create_layer_validation(client):
 # Features
 # ---------------------------------------------------------
 
+
 def test_create_feature(client, test_layer):
     layer_id = test_layer["id"]
 
@@ -318,6 +319,7 @@ def test_delete_feature(client, test_layer):
 # ---------------------------------------------------------
 # Spatial operations
 # ---------------------------------------------------------
+
 
 def test_distance(client):
     response = client.get(
@@ -410,6 +412,7 @@ def test_intersects(client, test_layer):
 # HTTP and validation errors
 # ---------------------------------------------------------
 
+
 def test_get_nonexistent_layer(client):
     response = client.get(
         f"{BASE_URL}/layers/999999999"
@@ -432,3 +435,352 @@ def test_method_not_allowed(client):
     )
 
     assert response.status_code == 405
+
+
+# ---------------------------------------------------------
+# NDVI
+# ---------------------------------------------------------
+
+
+def test_ndvi_statistics(client):
+    response = client.get(f"{BASE_URL}/ndvi/statistics")
+
+    assert response.status_code == 200, response.text
+
+    data = response_data(response)
+
+    assert data["date"] == "2021-09-14"
+    assert data["crs"] == "EPSG:32639"
+    assert data["resolution_m"] == 10.0
+
+    assert data["total_pixels"] == 14120148
+    assert data["valid_pixels"] == 6175744
+    assert data["nodata_pixels"] == 7944404
+
+    assert -1 <= data["minimum"] <= 1
+    assert -1 <= data["maximum"] <= 1
+    assert -1 <= data["mean"] <= 1
+
+    assert (
+        data["negative_pixels"]
+        + data["zero_pixels"]
+        + data["positive_pixels"]
+        == data["valid_pixels"]
+    )
+
+
+def test_ndvi_at_valid_point(client):
+    response = client.get(
+        f"{BASE_URL}/ndvi/at-point",
+        params={
+            "lon": 51.389,
+            "lat": 35.6892,
+        },
+    )
+
+    assert response.status_code == 200, response.text
+
+    data = response_data(response)
+
+    assert data["status"] == "valid"
+    assert data["ndvi"] is not None
+    assert -1 <= data["ndvi"] <= 1
+    assert data["date"] == "2021-09-14"
+
+
+def test_ndvi_outside_raster(client):
+    response = client.get(
+        f"{BASE_URL}/ndvi/at-point",
+        params={
+            "lon": 52,
+            "lat": 36,
+        },
+    )
+
+    assert response.status_code == 400
+
+
+def test_ndvi_invalid_coordinates(client):
+    response = client.get(
+        f"{BASE_URL}/ndvi/at-point",
+        params={
+            "lon": 200,
+            "lat": 35,
+        },
+    )
+
+    assert response.status_code == 422
+
+# ---------------------------------------------------------
+# LST
+# ---------------------------------------------------------
+
+
+def test_lst_statistics(client):
+    response = client.get(f"{BASE_URL}/lst/statistics")
+
+    assert response.status_code == 200, response.text
+
+    data = response_data(response)
+
+    assert data["date"] == "2021-09-13"
+    assert data["crs"] == "EPSG:32639"
+    assert data["unit"] == "Celsius"
+    assert data["resolution_m"] == 30.0
+
+    assert data["total_pixels"] == 1569429
+    assert data["valid_pixels"] == 555495
+    assert data["nodata_pixels"] == 1013934
+    assert data["valid_percentage"] == 35.39
+
+    assert data["minimum"] == 28.31
+    assert data["maximum"] == 54.49
+    assert data["mean"] == 40.51
+    assert data["standard_deviation"] == 4.31
+
+
+def test_lst_at_valid_point(client):
+    response = client.get(
+        f"{BASE_URL}/lst/at-point",
+        params={
+            "lon": 51.389,
+            "lat": 35.6892,
+        },
+    )
+
+    assert response.status_code == 200, response.text
+
+    data = response_data(response)
+
+    assert data["status"] == "valid"
+    assert data["lst"] is not None
+    assert 28 <= data["lst"] <= 55
+    assert data["unit"] == "Celsius"
+    assert data["date"] == "2021-09-13"
+
+
+def test_lst_outside_raster(client):
+    response = client.get(
+        f"{BASE_URL}/lst/at-point",
+        params={
+            "lon": 52,
+            "lat": 36,
+        },
+    )
+
+    assert response.status_code == 400
+
+
+def test_lst_invalid_coordinates(client):
+    response = client.get(
+        f"{BASE_URL}/lst/at-point",
+        params={
+            "lon": 200,
+            "lat": 35,
+        },
+    )
+
+    assert response.status_code == 422
+
+@pytest.fixture
+def context_test_data(client, monkeypatch):
+    created_layers = []
+
+    # Generate unique layer names for each test run.
+    neighborhood_name = f"pytest_neighborhoods_{uuid4().hex[:10]}"
+    services_name = f"pytest_services_{uuid4().hex[:10]}"
+
+    # Tell context_service which layers to query during this test.
+    monkeypatch.setattr(
+        context_service,
+        "NEIGHBORHOOD_LAYER_NAME",
+        neighborhood_name,
+    )
+    monkeypatch.setattr(
+        context_service,
+        "SERVICES_LAYER_NAME",
+        services_name,
+    )
+
+    try:
+        neighborhood_layer = create_layer(
+            client,
+            name=neighborhood_name,
+            geometry_type="Polygon",
+        )
+        created_layers.append(neighborhood_layer)
+
+        services_layer = create_layer(
+            client,
+            name=services_name,
+            geometry_type="Point",
+        )
+        created_layers.append(services_layer)
+
+        # Create test neighborhood polygon.
+        polygon_response = client.post(
+            f"{BASE_URL}/layers/{neighborhood_layer['id']}/features",
+            json={
+                "type": "Feature",
+                "geometry": {
+                    "type": "Polygon",
+                    "coordinates": [[
+                        [51.38, 35.68],
+                        [51.40, 35.68],
+                        [51.40, 35.70],
+                        [51.38, 35.70],
+                        [51.38, 35.68],
+                    ]],
+                },
+                "properties": {
+                    "name": "Test Neighborhood",
+                    "neighborhood_id": "TEST-001",
+                },
+            },
+        )
+
+        assert polygon_response.status_code in (200, 201), (
+            polygon_response.text
+        )
+
+        # Create test service points.
+        service_points = [
+            [51.3891, 35.6892],
+            [51.3900, 35.6892],
+            [51.3880, 35.6892],
+        ]
+
+        for index, coordinates in enumerate(service_points, start=1):
+            response = client.post(
+                f"{BASE_URL}/layers/{services_layer['id']}/features",
+                json={
+                    "type": "Feature",
+                    "geometry": {
+                        "type": "Point",
+                        "coordinates": coordinates,
+                    },
+                    "properties": {
+                        "name": f"Test Service {index}",
+                        "fclass": "pharmacy",
+                    },
+                },
+            )
+
+            assert response.status_code in (200, 201), response.text
+
+        yield
+
+    finally:
+        # Clean up only the layers created by this fixture.
+        for layer in reversed(created_layers):
+            client.delete(
+                f"{BASE_URL}/layers/{layer['id']}"
+            )
+
+# ---------------------------------------------------------
+# CONTEXT
+# ---------------------------------------------------------
+
+
+def test_context_at_valid_point(client, context_test_data):
+    response = client.get(
+        f"{BASE_URL}/context",
+        params={
+            "lon": 51.389,
+            "lat": 35.6892,
+            "radius": 500,
+            "services_limit": 10,
+        },
+    )
+
+    assert response.status_code == 200, response.text
+
+    data = response_data(response)
+
+    assert data["location"]["lon"] == 51.389
+    assert data["location"]["lat"] == 35.6892
+
+    assert data["neighborhood"] is not None
+    assert data["neighborhood"]["properties"]["name"]
+
+    assert data["landcover"]["status"] == "success"
+    assert data["landcover"]["data"]["class_code"] == 50
+
+    assert data["ndvi"]["status"] == "success"
+    assert -1 <= data["ndvi"]["data"]["ndvi"] <= 1
+
+    assert data["lst"]["status"] == "success"
+    assert 28 <= data["lst"]["data"]["lst"] <= 55
+
+    services = data["nearby_services"]
+
+    assert services["type"] == "FeatureCollection"
+    assert len(services["features"]) <= 10
+    assert services["meta"]["radius_m"] == 500
+
+
+def test_context_nearby_services_distance(client, context_test_data):
+    response = client.get(
+        f"{BASE_URL}/context",
+        params={
+            "lon": 51.389,
+            "lat": 35.6892,
+            "radius": 500,
+            "services_limit": 5,
+        },
+    )
+
+    assert response.status_code == 200, response.text
+
+    data = response_data(response)
+    services = data["nearby_services"]["features"]
+
+    for service in services:
+        distance = service["properties"]["distance_m"]
+        assert 0 <= distance <= 500
+
+
+def test_context_outside_tehran(client):
+    response = client.get(
+        f"{BASE_URL}/context",
+        params={
+            "lon": 50,
+            "lat": 35,
+        },
+    )
+
+    assert response.status_code == 200, response.text
+
+    data = response_data(response)
+
+    assert data["neighborhood"] is None
+    assert data["nearby_services"]["features"] == []
+
+    assert data["landcover"]["status"] == "unavailable"
+    assert data["ndvi"]["status"] == "unavailable"
+    assert data["lst"]["status"] == "unavailable"
+
+
+def test_context_invalid_coordinates(client):
+    response = client.get(
+        f"{BASE_URL}/context",
+        params={
+            "lon": 200,
+            "lat": 35,
+        },
+    )
+
+    assert response.status_code == 422
+
+
+def test_context_invalid_radius(client):
+    response = client.get(
+        f"{BASE_URL}/context",
+        params={
+            "lon": 51.389,
+            "lat": 35.6892,
+            "radius": 6000,
+        },
+    )
+
+    assert response.status_code == 422
