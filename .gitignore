@@ -218,3 +218,27 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Environment and secrets
+.env.*
+!.env.example
+
+# Backup files
+*.bak
+
+# Temporary and test artifacts
+*.aux.xml
+downloaded_test_*.tif
+test_landcover_download.tif
+check_*.py
+inspect_*.py
+verify_*.py
+preview_*.py
+analyze_osm_tehran.py
+extract_tehran_services.py
+process_neighborhoods.py
+services_test.json
+tehran_test_points.geojson
+
+data/raw/
+data/processed/
