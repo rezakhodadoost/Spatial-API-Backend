@@ -1,4 +1,5 @@
-
+﻿
+from datetime import date as Date
 from fastapi import APIRouter, Query, Path
 from fastapi.responses import JSONResponse
 
@@ -60,6 +61,8 @@ async def list_features(
     layer_id: int = Path(..., gt=0),
     bbox: str | None = None,
     category: str | None = None,
+    class_filter: str | None = Query(None, alias="class", description="Filter by feature class (properties.fclass)"),
+    date_filter: Date | None = Query(None, alias="date", description="Filter by layer source date (YYYY-MM-DD)"),
     limit: int = Query(100, ge=1, le=1000),
     offset: int = Query(0, ge=0),
 ):
@@ -68,6 +71,8 @@ async def list_features(
             layer_id=layer_id,
             bbox=bbox,
             category=category,
+            class_filter=class_filter,
+            source_date=date_filter,
             limit=limit,
             offset=offset,
         )

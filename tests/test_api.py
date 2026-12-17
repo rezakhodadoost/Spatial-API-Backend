@@ -1,9 +1,9 @@
 
 import asyncio
 import os
+import psycopg
 from pathlib import Path
 from uuid import uuid4
-import backend.services.context_service as context_service
 import pytest
 from dotenv import load_dotenv
 
@@ -25,6 +25,8 @@ if not TEST_ENV_FILE.exists():
     )
 
 load_dotenv(TEST_ENV_FILE, override=True)
+
+import backend.services.context_service as context_service
 
 database_url = os.getenv("DATABASE_URL", "")
 
@@ -103,7 +105,7 @@ def test_layer(client):
     ), cleanup_response.text
 
 
-def create_feature(client, layer_id, name=None):
+def create_feature(client, layer_id, name=None, properties=None):
     """Create a Point feature inside the given layer."""
     if name is None:
         name = f"pytest_feature_{uuid4().hex[:8]}"
@@ -119,6 +121,7 @@ def create_feature(client, layer_id, name=None):
             "properties": {
                 "name": name,
                 "category": "test",
+                **(properties or {}),
             },
         },
     )
@@ -260,6 +263,33 @@ def test_list_features(client, test_layer):
     assert data.get("type") == "FeatureCollection"
     assert isinstance(data.get("features"), list)
     assert len(data["features"]) >= 1
+
+
+def test_filter_features_by_class(client, test_layer):
+    layer_id = test_layer["id"]
+
+    create_feature(
+        client,
+        layer_id,
+        properties={"fclass": "pharmacy"},
+    )
+    create_feature(
+        client,
+        layer_id,
+        properties={"fclass": "school"},
+    )
+
+    response = client.get(
+        f"{BASE_URL}/layers/{layer_id}/features",
+        params={"class": "pharmacy"},
+    )
+
+    assert response.status_code == 200, response.text
+
+    data = response_data(response)
+    assert data["type"] == "FeatureCollection"
+    assert len(data["features"]) == 1
+    assert data["features"][0]["properties"]["fclass"] == "pharmacy"
 
 
 def test_get_feature(client, test_layer):
@@ -784,3 +814,132 @@ def test_context_invalid_radius(client):
     )
 
     assert response.status_code == 422
+
+
+def test_combined_feature_filters(client, test_layer):
+    layer_id = test_layer["id"]
+
+    create_feature(
+        client,
+        layer_id,
+        properties={
+            "fclass": "pharmacy",
+            "category": "health",
+        },
+    )
+
+    create_feature(
+        client,
+        layer_id,
+        properties={
+            "fclass": "school",
+            "category": "education",
+        },
+    )
+
+    # Test 1: class + bbox
+    response = client.get(
+        f"{BASE_URL}/layers/{layer_id}/features",
+        params={
+            "class": "pharmacy",
+            "bbox": "51.38,35.68,51.40,35.70",
+        },
+    )
+
+    assert response.status_code == 200, response.text
+    data = response_data(response)
+
+    assert len(data["features"]) == 1
+    assert data["features"][0]["properties"]["fclass"] == "pharmacy"
+
+    # Test 2: class + category
+    response = client.get(
+        f"{BASE_URL}/layers/{layer_id}/features",
+        params={
+            "class": "pharmacy",
+            "category": "health",
+        },
+    )
+
+    assert response.status_code == 200, response.text
+    data = response_data(response)
+
+    assert len(data["features"]) == 1
+    properties = data["features"][0]["properties"]
+
+    assert properties["fclass"] == "pharmacy"
+    assert properties["category"] == "health"
+
+
+def test_filter_features_by_date(client, test_layer):
+    layer_id = test_layer["id"]
+
+    # Set source_date directly in the test database.
+    with psycopg.connect(database_url) as connection:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                """
+                UPDATE layers
+                SET source_date = %s
+                WHERE id = %s
+                """,
+                ("2021-09-14", layer_id),
+            )
+            assert cursor.rowcount == 1
+
+    create_feature(
+        client,
+        layer_id,
+        properties={"fclass": "pharmacy"},
+    )
+
+    # Matching date should return the feature.
+    response = client.get(
+        f"{BASE_URL}/layers/{layer_id}/features",
+        params={"date": "2021-09-14"},
+    )
+
+    assert response.status_code == 200, response.text
+    data = response_data(response)
+    assert len(data["features"]) == 1
+
+    # Non-matching date should return no features.
+    response = client.get(
+        f"{BASE_URL}/layers/{layer_id}/features",
+        params={"date": "2021-09-13"},
+    )
+
+    assert response.status_code == 200, response.text
+    data = response_data(response)
+    assert len(data["features"]) == 0
+
+    # Invalid date should be rejected by API validation.
+    response = client.get(
+        f"{BASE_URL}/layers/{layer_id}/features",
+        params={"date": "2021-13-40"},
+    )
+
+    assert response.status_code == 422
+
+
+@pytest.mark.parametrize(
+    "bbox",
+    [
+        "51.38,35.68,51.40",          # Missing coordinate
+        "abc,35.68,51.40,35.70",      # Non-numeric value
+        "181,35.68,182,35.70",        # Longitude out of range
+        "51.40,35.70,51.38,35.68",    # Reversed coordinates
+        "51.38,91,51.40,92",          # Latitude out of range
+        "NaN,35.68,51.40,35.70",       # NaN coordinate
+        "51.38,35.68,Infinity,35.70", # Infinite coordinate
+    ],
+)
+def test_invalid_bbox_returns_400(client, test_layer, bbox):
+    response = client.get(
+        f"{BASE_URL}/layers/{test_layer['id']}/features",
+        params={"bbox": bbox},
+    )
+
+    assert response.status_code == 400, response.text
+    body = response.json()
+    assert body["error"]["code"] == "INVALID_BBOX"

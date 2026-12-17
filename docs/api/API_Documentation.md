@@ -183,26 +183,33 @@ All feature endpoints use the following base path:
 
 **GET** `/layers/{layer_id}/features`
 
-Returns features belonging to a layer.
+Returns features belonging to a layer as a GeoJSON FeatureCollection.
 
 **Query Parameters:**
 
 | Parameter | Type | Default | Description |
 |---|---|---|---|
-| bbox | string | None | Bounding box: minLng,minLat,maxLng,maxLat |
-| category | string | None | Filter by feature category |
-| limit | integer | 100 | 1–1000 |
+| bbox | string | None | Bounding box: minLng,minLat,maxLng,maxLat; valid WGS84 coordinates |
+| category | string | None | Filter by feature category (`properties.category`) |
+| class | string | None | Filter by feature class (`properties.fclass`) |
+| date | date | None | Filter by layer source date (`YYYY-MM-DD`) |
+| limit | integer | 100 | 1-1000 |
 | offset | integer | 0 | Minimum 0 |
 
 **Example:**
 
-`GET /layers/layer_001/features?limit=100&offset=0`
+`GET /layers/1/features?bbox=51.3,35.6,51.5,35.8&class=road&date=2021-09-14&limit=100&offset=0`
 
 **Response:** `200 OK`
 
-Returns a GeoJSON FeatureCollection.
+Returns a GeoJSON FeatureCollection with pagination metadata (`count`, `total`, `limit`, `offset`).
 
-**Possible errors:** `400 INVALID_BBOX`, `404 NOT_FOUND`.
+**Possible errors:**
+
+- `400 INVALID_BBOX`: Invalid bounding box values or coordinate ranges.
+- `404 NOT_FOUND`: The requested layer does not exist.
+- `422 VALIDATION_ERROR`: Invalid query parameter values, including date, limit, or offset.
+- `503 DATABASE_UNAVAILABLE`: Database service is unavailable.
 
 ### 6.2 Get Feature
 

@@ -145,15 +145,17 @@
 
 **رفتار حذف:** حذف Layer به‌صورت Cascade انجام می‌شود؛ تمام Featureهای وابسته نیز حذف می‌شوند. تعداد Featureهای حذف‌شده در پاسخ گزارش می‌شود. این عملیات باید در یک تراکنش انجام شود.
 
-### 2.6 List Features — `GET /api/v1/layers/{layer_id}/features`
+### 2.6 List Features - `GET /api/v1/layers/{layer_id}/features`
 
-| پارامتر | In | نوع | اجباری | محدودیت / توضیح |
+| Parameter | In | Type | Required | Description |
 |---------|----|-----|--------|-----------------|
-| `layer_id` | path | string | **اجباری** | شناسه لایه |
-| `bbox` | query | string | اختیاری | فرمت `minLng,minLat,maxLng,maxLat`؛ مقادیر عددی معتبر |
-| `category` | query | string | اختیاری | فیلتر روی `properties.category` |
-| `limit` | query | integer | اختیاری | 1 تا 1000، پیش‌فرض 100 |
-| `offset` | query | integer | اختیاری | ≥ 0، پیش‌فرض 0 |
+| `layer_id` | path | integer | Yes | Positive layer identifier |
+| `bbox` | query | string | No | `minLng,minLat,maxLng,maxLat`; valid WGS84 coordinates |
+| `category` | query | string | No | Filter by `properties.category` |
+| `class` | query | string | No | Filter by `properties.fclass` |
+| `date` | query | date | No | Filter by layer source date (`YYYY-MM-DD`) |
+| `limit` | query | integer | No | 1 to 1000; default 100 |
+| `offset` | query | integer | No | Minimum 0; default 0 |
 
 ### 2.7 Get Feature — `GET /api/v1/layers/{layer_id}/features/{feature_id}`
 
@@ -416,7 +418,9 @@
 | POST /layers | Content-Type غیر JSON | 415 | `UNSUPPORTED_MEDIA_TYPE` |
 | DELETE /layers/{layer_id} | لایه وجود ندارد | 404 | `NOT_FOUND` |
 | GET /layers/{layer_id}/features | لایه وجود ندارد | 404 | `NOT_FOUND` |
-| GET /layers/{layer_id}/features | فرمت `bbox` اشتباه یا min > max | 400 | `INVALID_BBOX` |
+| GET /layers/{layer_id}/features | Invalid bbox format or coordinate values | 400 | `INVALID_BBOX` |
+| GET /layers/{layer_id}/features | Invalid date value | 422 | `VALIDATION_ERROR` |
+| GET /layers/{layer_id}/features | Database unavailable | 503 | `DATABASE_UNAVAILABLE` |
 | GET /layers/{layer_id}/features | `limit`/`offset` نامعتبر | 422 | `VALIDATION_ERROR` |
 | GET /layers/{layer_id}/features/{feature_id} | لایه وجود ندارد، Feature وجود ندارد یا متعلق به Layer نیست | 404 | `NOT_FOUND` |
 | POST /layers/{layer_id}/features | لایه وجود ندارد | 404 | `NOT_FOUND` |

@@ -1,5 +1,6 @@
-
 import json
+import math
+from datetime import date
 
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
@@ -58,6 +59,8 @@ async def list_features(
     layer_id: str,
     bbox: str | None = None,
     category: str | None = None,
+    class_filter: str | None = None,
+    source_date: date | None = None,
     limit: int = 100,
     offset: int = 0,
 ):
@@ -74,6 +77,9 @@ async def list_features(
 
         if len(bbox_values) != 4:
             raise ValueError("Invalid bbox format")
+
+        if not all(math.isfinite(value) for value in bbox_values):
+            raise ValueError("Invalid bbox coordinates")
 
         min_lng, min_lat, max_lng, max_lat = bbox_values
 
@@ -98,6 +104,17 @@ async def list_features(
             conditions.append("properties ->> 'category' = %s")
             params.append(category)
 
+        if class_filter is not None:
+            conditions.append("properties ->> 'fclass' = %s")
+            params.append(class_filter)
+
+        if source_date is not None:
+            conditions.append(
+                "EXISTS (SELECT 1 FROM layers l "
+                "WHERE l.id = features.layer_id AND l.source_date = %s)"
+            )
+            params.append(source_date)
+
         if bbox_values is not None:
             conditions.append(
                 """
@@ -106,7 +123,7 @@ async def list_features(
                     ST_MakeEnvelope(%s, %s, %s, %s, 4326)
                 )
                 """
-)
+            )
             params.extend(bbox_values)
 
         where_clause = " AND ".join(conditions)
