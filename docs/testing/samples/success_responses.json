@@ -1,0 +1,443 @@
+{
+  "_note": "نمونه‌های واقعی گرفته‌شده از backend/main.py (Mock). مقادیر مانند distance_m و ابعاد buffer ثابت و ساختگی‌اند؛ فقط ساختار پاسخ‌ها اعتبار دارد.",
+  "samples": {
+    "health": {
+      "description": "سلامت سرویس",
+      "request": {
+        "method": "GET",
+        "url": "/api/v1/health"
+      },
+      "actual_response": {
+        "status": 200,
+        "body": {
+          "success": true,
+          "data": {
+            "status": "ok",
+            "database": "connected",
+            "version": "1.0.0",
+            "timestamp": "2026-12-20T08:29:08.934490+00:00"
+          },
+          "meta": null
+        }
+      }
+    },
+    "list_features": {
+      "description": "لیست Feature ها (پیش‌فرض)",
+      "request": {
+        "method": "GET",
+        "url": "/api/v1/layers/l_01/features"
+      },
+      "actual_response": {
+        "status": 200,
+        "body": {
+          "success": true,
+          "data": {
+            "type": "FeatureCollection",
+            "features": [
+              {
+                "type": "Feature",
+                "id": "f_1001",
+                "geometry": {
+                  "type": "Point",
+                  "coordinates": [
+                    51.389,
+                    35.6892
+                  ]
+                },
+                "properties": {
+                  "layer_id": "l_01",
+                  "name": "نمونه",
+                  "category": "hospital",
+                  "created_at": "2025-01-01T10:00:00Z",
+                  "updated_at": "2025-01-01T10:00:00Z"
+                }
+              }
+            ]
+          },
+          "meta": {
+            "count": 1,
+            "total": 1,
+            "limit": 100,
+            "offset": 0
+          }
+        }
+      }
+    },
+    "list_features_bbox_category": {
+      "description": "bbox + category + limit/offset",
+      "request": {
+        "method": "GET",
+        "url": "/api/v1/layers/l_01/features?bbox=51.3,35.6,51.5,35.8&category=hospital&limit=10&offset=0"
+      },
+      "actual_response": {
+        "status": 200,
+        "body": {
+          "success": true,
+          "data": {
+            "type": "FeatureCollection",
+            "features": [
+              {
+                "type": "Feature",
+                "id": "f_1001",
+                "geometry": {
+                  "type": "Point",
+                  "coordinates": [
+                    51.389,
+                    35.6892
+                  ]
+                },
+                "properties": {
+                  "layer_id": "l_01",
+                  "name": "نمونه",
+                  "category": "hospital",
+                  "created_at": "2025-01-01T10:00:00Z",
+                  "updated_at": "2025-01-01T10:00:00Z"
+                }
+              }
+            ]
+          },
+          "meta": {
+            "count": 1,
+            "total": 1,
+            "limit": 10,
+            "offset": 0
+          }
+        }
+      }
+    },
+    "list_features_page_beyond_total": {
+      "description": "offset بعد از انتها ← صفحه خالی، نه خطا",
+      "request": {
+        "method": "GET",
+        "url": "/api/v1/layers/l_01/features?offset=500"
+      },
+      "actual_response": {
+        "status": 200,
+        "body": {
+          "success": true,
+          "data": {
+            "type": "FeatureCollection",
+            "features": []
+          },
+          "meta": {
+            "count": 0,
+            "total": 1,
+            "limit": 100,
+            "offset": 500
+          }
+        }
+      }
+    },
+    "nearby": {
+      "description": "جستجوی نزدیک",
+      "request": {
+        "method": "GET",
+        "url": "/api/v1/spatial/nearby?lat=35.6892&lng=51.389&radius=1000&category=hospital&limit=2"
+      },
+      "actual_response": {
+        "status": 200,
+        "body": {
+          "success": true,
+          "data": {
+            "type": "FeatureCollection",
+            "features": [
+              {
+                "type": "Feature",
+                "id": "f_1001",
+                "geometry": {
+                  "type": "Point",
+                  "coordinates": [
+                    51.389,
+                    35.6892
+                  ]
+                },
+                "properties": {
+                  "layer_id": "l_01",
+                  "name": "نمونه",
+                  "category": "hospital",
+                  "created_at": "2025-01-01T10:00:00Z",
+                  "updated_at": "2025-01-01T10:00:00Z"
+                }
+              }
+            ]
+          },
+          "meta": {
+            "count": 1,
+            "total": 1,
+            "limit": 2,
+            "offset": 0
+          }
+        }
+      }
+    },
+    "nearest": {
+      "description": "نزدیک‌ترین",
+      "request": {
+        "method": "GET",
+        "url": "/api/v1/spatial/nearest?lat=35.7&lng=51.4&k=1"
+      },
+      "actual_response": {
+        "status": 200,
+        "body": {
+          "success": true,
+          "data": {
+            "type": "FeatureCollection",
+            "features": [
+              {
+                "type": "Feature",
+                "id": "f_1001",
+                "geometry": {
+                  "type": "Point",
+                  "coordinates": [
+                    51.389,
+                    35.6892
+                  ]
+                },
+                "properties": {
+                  "layer_id": "l_01",
+                  "name": "نمونه",
+                  "category": "hospital",
+                  "created_at": "2025-01-01T10:00:00Z",
+                  "updated_at": "2025-01-01T10:00:00Z"
+                }
+              }
+            ]
+          },
+          "meta": {
+            "count": 1,
+            "total": null,
+            "limit": null,
+            "offset": null
+          }
+        }
+      }
+    },
+    "within": {
+      "description": "Feature های داخل Polygon",
+      "request": {
+        "method": "POST",
+        "url": "/api/v1/spatial/within",
+        "json": {
+          "geometry": {
+            "type": "Polygon",
+            "coordinates": [
+              [
+                [
+                  51.3,
+                  35.6
+                ],
+                [
+                  51.5,
+                  35.6
+                ],
+                [
+                  51.5,
+                  35.8
+                ],
+                [
+                  51.3,
+                  35.8
+                ],
+                [
+                  51.3,
+                  35.6
+                ]
+              ]
+            ]
+          },
+          "limit": 10
+        }
+      },
+      "actual_response": {
+        "status": 200,
+        "body": {
+          "success": true,
+          "data": {
+            "type": "FeatureCollection",
+            "features": [
+              {
+                "type": "Feature",
+                "id": "f_1001",
+                "geometry": {
+                  "type": "Point",
+                  "coordinates": [
+                    51.389,
+                    35.6892
+                  ]
+                },
+                "properties": {
+                  "layer_id": "l_01",
+                  "name": "نمونه",
+                  "category": "hospital",
+                  "created_at": "2025-01-01T10:00:00Z",
+                  "updated_at": "2025-01-01T10:00:00Z"
+                }
+              }
+            ]
+          },
+          "meta": {
+            "count": 1,
+            "total": 1,
+            "limit": 10,
+            "offset": 0
+          }
+        }
+      }
+    },
+    "get_feature": {
+      "description": "یک Feature",
+      "request": {
+        "method": "GET",
+        "url": "/api/v1/layers/l_01/features/f_1001"
+      },
+      "actual_response": {
+        "status": 200,
+        "body": {
+          "success": true,
+          "data": {
+            "type": "Feature",
+            "id": "f_1001",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [
+                51.389,
+                35.6892
+              ]
+            },
+            "properties": {
+              "layer_id": "l_01",
+              "name": "نمونه",
+              "category": "hospital",
+              "created_at": "2025-01-01T10:00:00Z",
+              "updated_at": "2025-01-01T10:00:00Z"
+            }
+          },
+          "meta": null
+        }
+      }
+    },
+    "create_feature": {
+      "description": "ایجاد Feature",
+      "request": {
+        "method": "POST",
+        "url": "/api/v1/layers/l_01/features",
+        "json": {
+          "type": "Feature",
+          "geometry": {
+            "type": "Point",
+            "coordinates": [
+              51.389,
+              35.6892
+            ]
+          },
+          "properties": {
+            "name": "نقطه جدید",
+            "category": "park"
+          }
+        }
+      },
+      "actual_response": {
+        "status": 201,
+        "body": {
+          "success": true,
+          "data": {
+            "type": "Feature",
+            "id": "f_1001",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [
+                51.389,
+                35.6892
+              ]
+            },
+            "properties": {
+              "layer_id": "l_01",
+              "name": "نمونه",
+              "category": "hospital",
+              "created_at": "2025-01-01T10:00:00Z",
+              "updated_at": "2025-01-01T10:00:00Z"
+            }
+          },
+          "meta": null
+        }
+      }
+    },
+    "distance": {
+      "description": "فاصله دو نقطه",
+      "request": {
+        "method": "GET",
+        "url": "/api/v1/spatial/distance?from_lat=35.7&from_lng=51.4&to_lat=35.71&to_lng=51.41"
+      },
+      "actual_response": {
+        "status": 200,
+        "body": {
+          "success": true,
+          "data": {
+            "distance_m": 1234.5,
+            "distance_km": 1.235,
+            "method": "geography"
+          },
+          "meta": null
+        }
+      }
+    },
+    "buffer": {
+      "description": "Buffer",
+      "request": {
+        "method": "POST",
+        "url": "/api/v1/spatial/buffer",
+        "json": {
+          "geometry": {
+            "type": "Point",
+            "coordinates": [
+              51.389,
+              35.6892
+            ]
+          },
+          "distance": 500
+        }
+      },
+      "actual_response": {
+        "status": 200,
+        "body": {
+          "success": true,
+          "data": {
+            "type": "Feature",
+            "geometry": {
+              "type": "Polygon",
+              "coordinates": [
+                [
+                  [
+                    51.38,
+                    35.68
+                  ],
+                  [
+                    51.4,
+                    35.68
+                  ],
+                  [
+                    51.4,
+                    35.7
+                  ],
+                  [
+                    51.38,
+                    35.7
+                  ],
+                  [
+                    51.38,
+                    35.68
+                  ]
+                ]
+              ]
+            },
+            "properties": {
+              "distance_m": 500.0,
+              "area_m2": 3141592.65
+            }
+          },
+          "meta": null
+        }
+      }
+    }
+  }
+}

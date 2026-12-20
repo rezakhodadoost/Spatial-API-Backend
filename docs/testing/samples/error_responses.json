@@ -1,0 +1,746 @@
+{
+  "_note": "ورودی و خروجی خطا. نمونه‌های بدون پیشوند DEFECT_ مطابق Contract هستند؛ نمونه‌های DEFECT_ رفتار واقعی (معیوب) را همراه با رفتار مورد انتظار نشان می‌دهند.",
+  "samples": {
+    "lat_out_of_range": {
+      "description": "lat خارج از بازه",
+      "request": {
+        "method": "GET",
+        "url": "/api/v1/spatial/nearby?lat=95&lng=51.4&radius=500"
+      },
+      "actual_response": {
+        "status": 422,
+        "body": {
+          "success": false,
+          "error": {
+            "code": "VALIDATION_ERROR",
+            "message": "پارامترهای درخواست نامعتبر هستند.",
+            "details": [
+              {
+                "field": "lat",
+                "issue": "Input should be less than or equal to 90"
+              }
+            ]
+          }
+        }
+      },
+      "expected_per_contract": {
+        "status": 422,
+        "error_code": "VALIDATION_ERROR"
+      },
+      "conforms_to_contract": true
+    },
+    "lat_not_a_number": {
+      "description": "lat غیرعددی",
+      "request": {
+        "method": "GET",
+        "url": "/api/v1/spatial/nearby?lat=abc&lng=51.4&radius=500"
+      },
+      "actual_response": {
+        "status": 422,
+        "body": {
+          "success": false,
+          "error": {
+            "code": "VALIDATION_ERROR",
+            "message": "پارامترهای درخواست نامعتبر هستند.",
+            "details": [
+              {
+                "field": "lat",
+                "issue": "Input should be a valid number, unable to parse string as a number"
+              }
+            ]
+          }
+        }
+      },
+      "expected_per_contract": {
+        "status": 422,
+        "error_code": "VALIDATION_ERROR"
+      },
+      "conforms_to_contract": true
+    },
+    "lat_comma_decimal": {
+      "description": "ویرگول به‌جای نقطه اعشار",
+      "request": {
+        "method": "GET",
+        "url": "/api/v1/spatial/nearby?lat=35,7&lng=51.4&radius=500"
+      },
+      "actual_response": {
+        "status": 422,
+        "body": {
+          "success": false,
+          "error": {
+            "code": "VALIDATION_ERROR",
+            "message": "پارامترهای درخواست نامعتبر هستند.",
+            "details": [
+              {
+                "field": "lat",
+                "issue": "Input should be a valid number, unable to parse string as a number"
+              }
+            ]
+          }
+        }
+      },
+      "expected_per_contract": {
+        "status": 422,
+        "error_code": "VALIDATION_ERROR"
+      },
+      "conforms_to_contract": true
+    },
+    "required_missing_all_errors_at_once": {
+      "description": "چند خطا هم‌زمان گزارش می‌شود",
+      "request": {
+        "method": "GET",
+        "url": "/api/v1/spatial/nearby?lat=abc&radius=0&limit=0"
+      },
+      "actual_response": {
+        "status": 422,
+        "body": {
+          "success": false,
+          "error": {
+            "code": "VALIDATION_ERROR",
+            "message": "پارامترهای درخواست نامعتبر هستند.",
+            "details": [
+              {
+                "field": "lat",
+                "issue": "Input should be a valid number, unable to parse string as a number"
+              },
+              {
+                "field": "lng",
+                "issue": "Field required"
+              },
+              {
+                "field": "radius",
+                "issue": "Input should be greater than 0"
+              },
+              {
+                "field": "limit",
+                "issue": "Input should be greater than or equal to 1"
+              }
+            ]
+          }
+        }
+      },
+      "expected_per_contract": {
+        "status": 422,
+        "error_code": "VALIDATION_ERROR"
+      },
+      "conforms_to_contract": true
+    },
+    "radius_too_large": {
+      "description": "radius بیش از سقف",
+      "request": {
+        "method": "GET",
+        "url": "/api/v1/spatial/nearby?lat=35.7&lng=51.4&radius=50001"
+      },
+      "actual_response": {
+        "status": 422,
+        "body": {
+          "success": false,
+          "error": {
+            "code": "VALIDATION_ERROR",
+            "message": "پارامترهای درخواست نامعتبر هستند.",
+            "details": [
+              {
+                "field": "radius",
+                "issue": "Input should be less than or equal to 50000"
+              }
+            ]
+          }
+        }
+      },
+      "expected_per_contract": {
+        "status": 422,
+        "error_code": "VALIDATION_ERROR"
+      },
+      "conforms_to_contract": true
+    },
+    "bbox_wrong_count": {
+      "description": "bbox با ۳ مقدار",
+      "request": {
+        "method": "GET",
+        "url": "/api/v1/layers/l_01/features?bbox=51.3,35.6,51.4"
+      },
+      "actual_response": {
+        "status": 400,
+        "body": {
+          "success": false,
+          "error": {
+            "code": "INVALID_BBOX",
+            "message": "فرمت bbox نامعتبر است.",
+            "details": [
+              {
+                "field": "bbox",
+                "issue": "expected minLng,minLat,maxLng,maxLat"
+              }
+            ]
+          }
+        }
+      },
+      "expected_per_contract": {
+        "status": 400,
+        "error_code": "INVALID_BBOX"
+      },
+      "conforms_to_contract": true
+    },
+    "bbox_min_gt_max": {
+      "description": "minLng > maxLng",
+      "request": {
+        "method": "GET",
+        "url": "/api/v1/layers/l_01/features?bbox=51.5,35.6,51.3,35.8"
+      },
+      "actual_response": {
+        "status": 400,
+        "body": {
+          "success": false,
+          "error": {
+            "code": "INVALID_BBOX",
+            "message": "فرمت bbox نامعتبر است.",
+            "details": [
+              {
+                "field": "bbox",
+                "issue": "expected minLng,minLat,maxLng,maxLat"
+              }
+            ]
+          }
+        }
+      },
+      "expected_per_contract": {
+        "status": 400,
+        "error_code": "INVALID_BBOX"
+      },
+      "conforms_to_contract": true
+    },
+    "limit_zero": {
+      "description": "limit=0",
+      "request": {
+        "method": "GET",
+        "url": "/api/v1/layers/l_01/features?limit=0"
+      },
+      "actual_response": {
+        "status": 422,
+        "body": {
+          "success": false,
+          "error": {
+            "code": "VALIDATION_ERROR",
+            "message": "پارامترهای درخواست نامعتبر هستند.",
+            "details": [
+              {
+                "field": "limit",
+                "issue": "Input should be greater than or equal to 1"
+              }
+            ]
+          }
+        }
+      },
+      "expected_per_contract": {
+        "status": 422,
+        "error_code": "VALIDATION_ERROR"
+      },
+      "conforms_to_contract": true
+    },
+    "limit_not_integer": {
+      "description": "limit=10.5",
+      "request": {
+        "method": "GET",
+        "url": "/api/v1/layers/l_01/features?limit=10.5"
+      },
+      "actual_response": {
+        "status": 422,
+        "body": {
+          "success": false,
+          "error": {
+            "code": "VALIDATION_ERROR",
+            "message": "پارامترهای درخواست نامعتبر هستند.",
+            "details": [
+              {
+                "field": "limit",
+                "issue": "Input should be a valid integer, unable to parse string as an integer"
+              }
+            ]
+          }
+        }
+      },
+      "expected_per_contract": {
+        "status": 422,
+        "error_code": "VALIDATION_ERROR"
+      },
+      "conforms_to_contract": true
+    },
+    "offset_negative": {
+      "description": "offset=-1",
+      "request": {
+        "method": "GET",
+        "url": "/api/v1/layers/l_01/features?offset=-1"
+      },
+      "actual_response": {
+        "status": 422,
+        "body": {
+          "success": false,
+          "error": {
+            "code": "VALIDATION_ERROR",
+            "message": "پارامترهای درخواست نامعتبر هستند.",
+            "details": [
+              {
+                "field": "offset",
+                "issue": "Input should be greater than or equal to 0"
+              }
+            ]
+          }
+        }
+      },
+      "expected_per_contract": {
+        "status": 422,
+        "error_code": "VALIDATION_ERROR"
+      },
+      "conforms_to_contract": true
+    },
+    "layer_not_found": {
+      "description": "لایه ناموجود",
+      "request": {
+        "method": "GET",
+        "url": "/api/v1/layers/zz"
+      },
+      "actual_response": {
+        "status": 404,
+        "body": {
+          "success": false,
+          "error": {
+            "code": "NOT_FOUND",
+            "message": "لایه یافت نشد.",
+            "details": []
+          }
+        }
+      },
+      "expected_per_contract": {
+        "status": 404,
+        "error_code": "NOT_FOUND"
+      },
+      "conforms_to_contract": true
+    },
+    "route_not_found": {
+      "description": "مسیر ناموجود",
+      "request": {
+        "method": "GET",
+        "url": "/api/v1/nope"
+      },
+      "actual_response": {
+        "status": 404,
+        "body": {
+          "success": false,
+          "error": {
+            "code": "NOT_FOUND",
+            "message": "مسیر یا منبع موردنظر یافت نشد.",
+            "details": []
+          }
+        }
+      },
+      "expected_per_contract": {
+        "status": 404,
+        "error_code": "NOT_FOUND"
+      },
+      "conforms_to_contract": true
+    },
+    "body_limit_out_of_range": {
+      "description": "limit=0 در بدنه",
+      "request": {
+        "method": "POST",
+        "url": "/api/v1/spatial/within",
+        "json": {
+          "geometry": {
+            "type": "Polygon",
+            "coordinates": [
+              [
+                [
+                  51.3,
+                  35.6
+                ],
+                [
+                  51.5,
+                  35.6
+                ],
+                [
+                  51.5,
+                  35.8
+                ],
+                [
+                  51.3,
+                  35.8
+                ],
+                [
+                  51.3,
+                  35.6
+                ]
+              ]
+            ]
+          },
+          "limit": 0
+        }
+      },
+      "actual_response": {
+        "status": 422,
+        "body": {
+          "success": false,
+          "error": {
+            "code": "VALIDATION_ERROR",
+            "message": "پارامترهای درخواست نامعتبر هستند.",
+            "details": [
+              {
+                "field": "limit",
+                "issue": "Input should be greater than or equal to 1"
+              }
+            ]
+          }
+        }
+      },
+      "expected_per_contract": {
+        "status": 422,
+        "error_code": "VALIDATION_ERROR"
+      },
+      "conforms_to_contract": true
+    },
+    "buffer_distance_zero": {
+      "description": "distance=0",
+      "request": {
+        "method": "POST",
+        "url": "/api/v1/spatial/buffer",
+        "json": {
+          "geometry": {
+            "type": "Polygon",
+            "coordinates": [
+              [
+                [
+                  51.3,
+                  35.6
+                ],
+                [
+                  51.5,
+                  35.6
+                ],
+                [
+                  51.5,
+                  35.8
+                ],
+                [
+                  51.3,
+                  35.8
+                ],
+                [
+                  51.3,
+                  35.6
+                ]
+              ]
+            ]
+          },
+          "distance": 0
+        }
+      },
+      "actual_response": {
+        "status": 422,
+        "body": {
+          "success": false,
+          "error": {
+            "code": "VALIDATION_ERROR",
+            "message": "پارامترهای درخواست نامعتبر هستند.",
+            "details": [
+              {
+                "field": "distance",
+                "issue": "Input should be greater than 0"
+              }
+            ]
+          }
+        }
+      },
+      "expected_per_contract": {
+        "status": 422,
+        "error_code": "VALIDATION_ERROR"
+      },
+      "conforms_to_contract": true
+    },
+    "update_feature_empty_body": {
+      "description": "PUT با بدنه خالی {}",
+      "request": {
+        "method": "PUT",
+        "url": "/api/v1/layers/l_01/features/f_1001",
+        "json": {}
+      },
+      "actual_response": {
+        "status": 422,
+        "body": {
+          "success": false,
+          "error": {
+            "code": "VALIDATION_ERROR",
+            "message": "پارامترهای درخواست نامعتبر هستند.",
+            "details": [
+              {
+                "field": "request",
+                "issue": "Value error, حداقل یکی از geometry یا properties باید ارسال شود."
+              }
+            ]
+          }
+        }
+      },
+      "expected_per_contract": {
+        "status": 422,
+        "error_code": "VALIDATION_ERROR"
+      },
+      "conforms_to_contract": true
+    },
+    "DEFECT_malformed_json": {
+      "description": "JSON خراب — انتظار 400 BAD_REQUEST",
+      "request": {
+        "method": "POST",
+        "url": "/api/v1/spatial/within",
+        "raw_body": "{bad",
+        "headers": {
+          "content-type": "application/json"
+        }
+      },
+      "actual_response": {
+        "status": 422,
+        "body": {
+          "success": false,
+          "error": {
+            "code": "VALIDATION_ERROR",
+            "message": "پارامترهای درخواست نامعتبر هستند.",
+            "details": [
+              {
+                "field": "1",
+                "issue": "JSON decode error"
+              }
+            ]
+          }
+        }
+      },
+      "expected_per_contract": {
+        "status": 400,
+        "error_code": "BAD_REQUEST"
+      },
+      "conforms_to_contract": false,
+      "known_issue": "ISS-02"
+    },
+    "DEFECT_wrong_content_type": {
+      "description": "Content-Type نادرست — انتظار 415",
+      "request": {
+        "method": "POST",
+        "url": "/api/v1/spatial/within",
+        "raw_body": "x",
+        "headers": {
+          "content-type": "text/plain"
+        }
+      },
+      "actual_response": {
+        "status": 422,
+        "body": {
+          "success": false,
+          "error": {
+            "code": "VALIDATION_ERROR",
+            "message": "پارامترهای درخواست نامعتبر هستند.",
+            "details": [
+              {
+                "field": "request",
+                "issue": "Input should be a valid dictionary or object to extract fields from"
+              }
+            ]
+          }
+        }
+      },
+      "expected_per_contract": {
+        "status": 415,
+        "error_code": "UNSUPPORTED_MEDIA_TYPE"
+      },
+      "conforms_to_contract": false,
+      "known_issue": "ISS-04"
+    },
+    "DEFECT_method_not_allowed": {
+      "description": "متد غیرمجاز — انتظار قالب استاندارد",
+      "request": {
+        "method": "DELETE",
+        "url": "/api/v1/health"
+      },
+      "actual_response": {
+        "status": 405,
+        "body": {
+          "detail": "Method Not Allowed"
+        }
+      },
+      "expected_per_contract": {
+        "status": 405,
+        "error_code": "METHOD_NOT_ALLOWED"
+      },
+      "conforms_to_contract": false,
+      "known_issue": "ISS-03"
+    },
+    "DEFECT_invalid_date_accepted": {
+      "description": "تاریخ نامعتبر پذیرفته می‌شود — انتظار 422",
+      "request": {
+        "method": "GET",
+        "url": "/api/v1/layers/l_01/features?date=2025-02-30"
+      },
+      "actual_response": {
+        "status": 200,
+        "body": {
+          "success": true,
+          "data": {
+            "type": "FeatureCollection",
+            "features": [
+              {
+                "type": "Feature",
+                "id": "f_1001",
+                "geometry": {
+                  "type": "Point",
+                  "coordinates": [
+                    51.389,
+                    35.6892
+                  ]
+                },
+                "properties": {
+                  "layer_id": "l_01",
+                  "name": "نمونه",
+                  "category": "hospital",
+                  "created_at": "2025-01-01T10:00:00Z",
+                  "updated_at": "2025-01-01T10:00:00Z"
+                }
+              }
+            ]
+          },
+          "meta": {
+            "count": 1,
+            "total": 1,
+            "limit": 100,
+            "offset": 0
+          }
+        }
+      },
+      "expected_per_contract": {
+        "status": 422,
+        "error_code": "VALIDATION_ERROR"
+      },
+      "conforms_to_contract": false,
+      "known_issue": "ISS-10"
+    },
+    "DEFECT_outside_study_area_accepted": {
+      "description": "نقطه پاریس پذیرفته می‌شود — انتظار 422 OUT_OF_STUDY_AREA",
+      "request": {
+        "method": "GET",
+        "url": "/api/v1/spatial/nearby?lat=48.85&lng=2.35&radius=500"
+      },
+      "actual_response": {
+        "status": 200,
+        "body": {
+          "success": true,
+          "data": {
+            "type": "FeatureCollection",
+            "features": [
+              {
+                "type": "Feature",
+                "id": "f_1001",
+                "geometry": {
+                  "type": "Point",
+                  "coordinates": [
+                    51.389,
+                    35.6892
+                  ]
+                },
+                "properties": {
+                  "layer_id": "l_01",
+                  "name": "نمونه",
+                  "category": "hospital",
+                  "created_at": "2025-01-01T10:00:00Z",
+                  "updated_at": "2025-01-01T10:00:00Z"
+                }
+              }
+            ]
+          },
+          "meta": {
+            "count": 1,
+            "total": 1,
+            "limit": 50,
+            "offset": 0
+          }
+        }
+      },
+      "expected_per_contract": {
+        "status": 422,
+        "error_code": "OUT_OF_STUDY_AREA"
+      },
+      "conforms_to_contract": false,
+      "known_issue": "ISS-13"
+    },
+    "DEFECT_out_of_range_geometry_created": {
+      "description": "ایجاد Feature با lng=500 — انتظار 422",
+      "request": {
+        "method": "POST",
+        "url": "/api/v1/layers/l_01/features",
+        "json": {
+          "type": "Feature",
+          "geometry": {
+            "type": "Point",
+            "coordinates": [
+              500,
+              95
+            ]
+          }
+        }
+      },
+      "actual_response": {
+        "status": 201,
+        "body": {
+          "success": true,
+          "data": {
+            "type": "Feature",
+            "id": "f_1001",
+            "geometry": {
+              "type": "Point",
+              "coordinates": [
+                51.389,
+                35.6892
+              ]
+            },
+            "properties": {
+              "layer_id": "l_01",
+              "name": "نمونه",
+              "category": "hospital",
+              "created_at": "2025-01-01T10:00:00Z",
+              "updated_at": "2025-01-01T10:00:00Z"
+            }
+          },
+          "meta": null
+        }
+      },
+      "expected_per_contract": {
+        "status": 422,
+        "error_code": "VALIDATION_ERROR"
+      },
+      "conforms_to_contract": false,
+      "known_issue": "ISS-05"
+    },
+    "DEFECT_predict_missing_endpoint": {
+      "description": "POST /predict وجود ندارد — انتظار 200",
+      "request": {
+        "method": "POST",
+        "url": "/api/v1/predict",
+        "json": {
+          "lat": 35.7,
+          "lon": 51.4,
+          "task": "flood_risk"
+        }
+      },
+      "actual_response": {
+        "status": 404,
+        "body": {
+          "success": false,
+          "error": {
+            "code": "NOT_FOUND",
+            "message": "مسیر یا منبع موردنظر یافت نشد.",
+            "details": []
+          }
+        }
+      },
+      "expected_per_contract": {
+        "status": 200,
+        "error_code": null
+      },
+      "conforms_to_contract": false,
+      "known_issue": "ISS-11"
+    }
+  }
+}
