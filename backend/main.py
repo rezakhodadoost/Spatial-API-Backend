@@ -44,3 +44,10 @@ app.include_router(neighborhoods_router)
 app.include_router(ndvi_router)
 app.include_router(lst_router)
 app.include_router(context_router)
+
+# ----------------------------- OpenAPI documentation (Task 13). Documentation only; no behaviour change.
+try:
+    from backend.openapi_docs import install as _install_openapi_docs   # run as `uvicorn backend.main:app`
+except ImportError:
+    from openapi_docs import install as _install_openapi_docs           # run as `uvicorn main:app` from backend/
+_install_openapi_docs(app)
