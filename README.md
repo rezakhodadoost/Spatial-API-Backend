@@ -158,6 +158,10 @@ Base URL:
 
 Details, error codes and examples: `docs/api/API_Documentation.md` (section 11).
 
+## Validation Reports and Evidence
+
+The existing [testing documentation, screenshots, and response samples](docs/testing/README.md) are indexed in one place.
+
 ## Running the Tests
 
 ```bash
