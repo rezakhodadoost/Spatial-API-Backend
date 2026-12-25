@@ -23,7 +23,7 @@ jobs:
           mkdir -p evidence
           docker compose run --rm --no-deps -T -v "$PWD/tests:/app/tests:ro" api sh -ec '
             python -m pip install --target /tmp/qa coverage
-            export PYTHONPATH=/tmp/qa:/app
+            export PYTHONPATH=/tmp/qa:/app:/app/tests
             export COVERAGE_FILE=/tmp/.coverage
             python -m coverage run --source=backend -m unittest tests.test_delivery_smoke tests.test_task6_regressions -v
             python -m coverage report -m
@@ -40,9 +40,9 @@ jobs:
           done
           printf 'DATABASE_URL=postgresql://spatial:task6_ci_only@db:5432/spatial_test_db\nDB_POOL_MIN_SIZE=1\nDB_POOL_MAX_SIZE=4\n' > .env.test
           docker compose run --rm --no-deps -T --user "$(id -u):$(id -g)" -v "$PWD/scripts:/scripts:ro" -v "$PWD/data/processed/raster:/fixtures:rw" api python /scripts/generate_test_rasters.py --output /fixtures
-          docker compose run --rm --no-deps -T --user "$(id -u):$(id -g)" -v "$PWD/tests:/app/tests:ro" -v "$PWD/.env.test:/app/.env.test:ro" -v "$PWD/evidence/pytest:/app/docs/testing/results:rw" -e TASK6_SYNTHETIC_RASTERS=1 api sh -ec '
+          docker compose run --rm --no-deps -T --user "$(id -u):$(id -g)" -v "$PWD/tests:/app/tests:ro" -v "$PWD/.env.test:/app/.env.test:ro" -v "$PWD/pytest.ini:/app/pytest.ini:ro" -v "$PWD/evidence/pytest:/app/docs/testing/results:rw" -e TASK6_SYNTHETIC_RASTERS=1 api sh -ec '
             python -m pip install --target /tmp/qa coverage
-            export PYTHONPATH=/tmp/qa:/app
+            export PYTHONPATH=/tmp/qa:/app:/app/tests
             export COVERAGE_FILE=/tmp/.coverage
             python -m coverage run --source=backend -m unittest tests.test_delivery_smoke tests.test_task6_regressions -v
             python -m coverage run --append --source=backend -m pytest tests/test_api.py tests/test_task6_generated_rasters.py -k "not test_ndvi_statistics and not test_lst_statistics" -q -p no:cacheprovider
@@ -53,6 +53,12 @@ jobs:
         run: |
           curl --fail --silent http://127.0.0.1:8000/openapi.json -o evidence/openapi.json
           python -c "import json; d=json.load(open('evidence/openapi.json')); assert len(d['paths']) >= 25; assert '/api/v1/ready' in d['paths']"
+          curl --fail --silent http://127.0.0.1:8000/docs -o evidence/swagger.html
+          curl --fail --silent http://127.0.0.1:8000/redoc -o evidence/redoc.html
+          docker compose run --rm --no-deps -T -v "$PWD/evidence:/evidence:ro" api sh -ec '
+            python -m pip install --target /tmp/validator openapi-spec-validator
+            PYTHONPATH=/tmp/validator python -m openapi_spec_validator /evidence/openapi.json
+          '
       - name: Benchmark synthetic PostGIS dataset before and after indexes
         run: |
           docker compose exec -T db createdb -U spatial spatial_benchmark_db
@@ -62,6 +68,7 @@ jobs:
           docker compose run --rm --no-deps -T -v "$PWD/scripts:/scripts:ro" -e DATABASE_URL=postgresql://spatial:task6_ci_only@db:5432/spatial_benchmark_db api python /scripts/benchmark_postgis.py --label before --output /dev/stdout > evidence/benchmark-before.json
           docker compose exec -T db psql -U spatial -d spatial_benchmark_db -v ON_ERROR_STOP=1 < backend/db/migrations/002_performance_indexes.sql
           docker compose run --rm --no-deps -T -v "$PWD/scripts:/scripts:ro" -e DATABASE_URL=postgresql://spatial:task6_ci_only@db:5432/spatial_benchmark_db api python /scripts/benchmark_postgis.py --label after --output /dev/stdout > evidence/benchmark-after.json
+          python scripts/summarize_benchmark.py evidence/benchmark-before.json evidence/benchmark-after.json | tee evidence/benchmark-summary.md
       - name: Upload verification artifacts
         if: always()
         uses: actions/upload-artifact@v4
