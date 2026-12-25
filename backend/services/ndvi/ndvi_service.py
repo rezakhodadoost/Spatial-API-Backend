@@ -1,3 +1,4 @@
+from backend.services.raster.cache import raster_statistics_cache
 
 from pathlib import Path
 
@@ -84,6 +85,7 @@ def get_ndvi_at_point(lon: float, lat: float) -> dict:
     }
 
 
+@raster_statistics_cache(lambda: get_ndvi_raster_path())
 def get_ndvi_statistics() -> dict:
     """Calculate statistics for valid NDVI pixels."""
 

@@ -1,3 +1,4 @@
+from backend.services.raster.cache import raster_statistics_cache
 
 from pathlib import Path
 from pyproj import Geod
@@ -100,6 +101,7 @@ def get_landcover_at_point(lon: float, lat: float) -> dict:
 
 
 
+@raster_statistics_cache(lambda: get_landcover_raster_path())
 def get_landcover_statistics() -> dict:
     """Calculate pixel counts, percentages and geodesic areas."""
 
