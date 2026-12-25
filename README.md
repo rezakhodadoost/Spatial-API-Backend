@@ -21,6 +21,7 @@ CREATE EXTENSION IF NOT EXISTS postgis;
 
 ```bash
 psql -d spatial_db -f backend/db/migrations/001_create_spatial_tables.sql
+psql -d spatial_db -f backend/db/migrations/002_performance_indexes.sql
 python run.py
 ```
 
@@ -37,7 +38,7 @@ All routes below are under `/api/v1`. The generated OpenAPI schema is the author
 
 | Area | Methods and paths |
 |---|---|
-| Health | GET /health |
+| Health | GET /health, /ready |
 | Layers | GET, POST /layers; GET, DELETE /layers/{layer_id} |
 | Features | GET, POST /layers/{layer_id}/features; GET, PUT, DELETE /layers/{layer_id}/features/{feature_id} |
 | Spatial | GET /spatial/nearby, /nearest, /distance; POST /spatial/within, /intersects, /buffer |
@@ -47,7 +48,7 @@ All routes below are under `/api/v1`. The generated OpenAPI schema is the author
 | Raster analysis | GET /ndvi/at-point, /ndvi/statistics, /lst/at-point, /lst/statistics, /landcover/at-point, /landcover/statistics |
 | Context | GET /context |
 
-Feature queries support bbox, category, class, date, limit and offset. Vector geometries use WGS84 longitude/latitude. API response envelopes may contain a GeoJSON FeatureCollection within `data`; extract that object for GIS clients expecting bare GeoJSON.
+Feature queries support bbox, category, class, date, limit, offset and optional simplify_tolerance. Vector geometries use WGS84 longitude/latitude. API response envelopes may contain a GeoJSON FeatureCollection within `data`; extract that object for GIS clients expecting bare GeoJSON.
 
 ## Data
 
@@ -58,12 +59,16 @@ Real datasets are not included in the repository. Place authorized processed ras
 
 The import services in `backend/services/` cover neighborhood and service data. See [data resources](docs/data/Data_Resources_Report.md) and [data schema](docs/data/Data_Schema_Report.md) before importing. Do not commit credentials, private datasets or real `.env` files.
 
+## Docker
+
+See [Docker guide](docs/deployment/Docker_Guide.md) for repeatable API/PostGIS deployment.
+
 ## Verification
 
 Run the independent validation smoke tests:
 
 ```bash
-python -m unittest tests.test_delivery_smoke -v
+python -m unittest tests.test_delivery_smoke tests.test_task6_regressions -v
 ```
 
 For PostGIS integration, create a separate `spatial_test_db`, apply the same migration and use `.env.test.example` as a template. Install development dependencies, place the expected raster inputs, then run:
