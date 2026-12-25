@@ -1,0 +1,74 @@
+[
+  {
+    "dataset": "neighborhoods",
+    "path": "data/processed/vector/tehran_neighborhoods.geojson",
+    "provenance_status": "pending",
+    "status": "missing"
+  },
+  {
+    "dataset": "services",
+    "path": "data/processed/vector/services/tehran_services.geojson",
+    "provenance_status": "pending",
+    "status": "missing"
+  },
+  {
+    "dataset": "ndvi",
+    "path": "data/processed/raster/tehran_ndvi_2021-09-14.tif",
+    "provenance_status": "pending",
+    "status": "missing"
+  },
+  {
+    "dataset": "lst",
+    "path": "data/processed/raster/tehran_lst_2021-09-13.tif",
+    "provenance_status": "pending",
+    "status": "missing"
+  },
+  {
+    "dataset": "landcover",
+    "path": "data/processed/raster/tehran_landcover_2021.tif",
+    "provenance_status": "pending",
+    "status": "missing"
+  },
+  {
+    "dataset": "prediction",
+    "path": "data/processed/prediction/catalog.json",
+    "provenance_status": "pending",
+    "status": "missing"
+  },
+  {
+    "dataset": "demo_areas",
+    "path": "qgis/fixtures/demo_neighborhoods.geojson",
+    "provenance_status": "synthetic",
+    "sha256": "4bc9b5aea365007dfcfbad0f20ec1af7a485bf2cb4b92ca06f4b51c7af309de3",
+    "epsg": "4326",
+    "count": 3,
+    "bounds": [
+      51.38,
+      51.42,
+      35.68,
+      35.72
+    ],
+    "bounds_order": "minX,maxX,minY,maxY",
+    "invalid": 0,
+    "duplicate_geometry": 0,
+    "status": "pass"
+  },
+  {
+    "dataset": "demo_services",
+    "path": "qgis/fixtures/demo_services.geojson",
+    "provenance_status": "synthetic",
+    "sha256": "47c25592027501ccff41b5d16cfae5bc90acbca6d2f0ee99a3f98e8cf3f7d960",
+    "epsg": "4326",
+    "count": 4,
+    "bounds": [
+      51.389,
+      51.412,
+      35.689,
+      35.712
+    ],
+    "bounds_order": "minX,maxX,minY,maxY",
+    "invalid": 0,
+    "duplicate_geometry": 0,
+    "status": "pass"
+  }
+]

@@ -1,0 +1,9 @@
+dataset,path,source_url,source_date,acquired_date,license_or_terms,expected_epsg,resolution,processing,status
+neighborhoods,data/processed/vector/tehran_neighborhoods.geojson,https://www.openstreetmap.org/,,,"Verify source and terms before import",4326,vector,"Select Tehran boundaries; validate and transform",pending
+services,data/processed/vector/services/tehran_services.geojson,https://download.geofabrik.de/,,,"Verify OSM attribution and ODbL obligations",4326,vector,"Filter services; validate identifiers and transform",pending
+ndvi,data/processed/raster/tehran_ndvi_2021-09-14.tif,https://dataspace.copernicus.eu/,2021-09-14,,"Verify product terms and attribution",32639,10m,"Cloud mask; aligned red/NIR; NDVI",pending
+lst,data/processed/raster/tehran_lst_2021-09-13.tif,https://www.usgs.gov/landsat-missions,2021-09-13,,"Verify product terms and attribution",32639,30m,"Apply product scaling and QA mask",pending
+landcover,data/processed/raster/tehran_landcover_2021.tif,https://esa-worldcover.org/,2021,,"Verify product terms and attribution",4326,verify,"Subset Tehran; preserve class codes",pending
+prediction,data/processed/prediction/catalog.json,,,,"Requires authorized model output and provenance",,,"Publish validated precomputed results",pending
+demo_areas,qgis/fixtures/demo_neighborhoods.geojson,project-authored,2026-12-25,2026-12-25,Illustrative synthetic fixture,4326,vector,Generated fictional polygons,synthetic
+demo_services,qgis/fixtures/demo_services.geojson,project-authored,2026-12-25,2026-12-25,Illustrative synthetic fixture,4326,vector,Generated fictional points,synthetic
