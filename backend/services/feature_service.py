@@ -64,9 +64,6 @@ async def list_features(
     limit: int = 100,
     offset: int = 0,
 ):
-    if db_pool.pool is None:
-        raise RuntimeError("Database connection is not available")
-
     bbox_values = None
 
     if bbox is not None:
@@ -92,6 +89,9 @@ async def list_features(
             and min_lat <= max_lat
         ):
             raise ValueError("Invalid bbox coordinates")
+
+    if db_pool.pool is None:
+        raise RuntimeError("Database connection is not available")
 
     async with db_pool.pool.connection() as connection:
         if not await _layer_exists(connection, layer_id):

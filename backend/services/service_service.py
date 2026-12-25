@@ -72,10 +72,11 @@ async def list_services(
     limit: int = 100,
     offset: int = 0,
 ):
+    bbox_values = _validate_bbox(bbox)
+
     if db_pool.pool is None:
         raise RuntimeError("Database connection is not available")
 
-    bbox_values = _validate_bbox(bbox)
 
     async with db_pool.pool.connection() as connection:
         layer_id = await _get_services_layer(connection)
