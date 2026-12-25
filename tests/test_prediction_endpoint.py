@@ -1,24 +1,13 @@
-"""Prediction / Model endpoint tests (task owner: Parnian Peymani).
-
-POST /api/v1/predict and GET /api/v1/models do not exist in backend/main.py yet, so every
-test here is a *pending* xfail (ISS-11). They are written from
-docs/api/Validation_Specification_Revised.md (V17-V20, S01-S09, S17, S21-S24, S28) and become
-active checks as soon as the endpoint is merged. When it exists, remove the module-level
-marker; error `code` strings are deliberately NOT asserted because the error envelope is
-still undecided (ISS-12) - only HTTP status and `success=false` are.
-
-Request contract assumed (Validation spec E8):
-    POST /api/v1/predict   {"lat": float, "lon": float, "task": "flood_risk|landcover_change",
-                            "model_version": "vX.Y.Z" (opt), "target_date": "YYYY-MM-DD" (opt)}
-"""
+"""Current prediction contract tests, using explicit synthetic catalog opt-in."""
 import pytest
 
 from cases import P
 
-pytestmark = [
-    pytest.mark.pending_feature,
-    pytest.mark.xfail(reason="ISS-11: /predict and /models are not implemented yet", strict=False),
-]
+@pytest.fixture(autouse=True)
+def enable_demo_catalog(monkeypatch):
+    monkeypatch.setenv("PREDICTION_ENABLE_DEMO", "true")
+    monkeypatch.setenv("PREDICTION_CATALOG_PATH", "")
+
 
 URL = f"{P}/predict"
 VALID = {"lat": 35.7, "lon": 51.4, "task": "flood_risk"}
@@ -38,7 +27,7 @@ def test_valid_prediction(client):
     r = post(client, VALID)
     assert r.status_code == 200
     j = r.json()
-    assert j["success"] is True and j["data"]
+    assert j["success"] is True and j["data"]["synthetic"] is True
 
 
 def test_valid_prediction_with_optional_fields(client):

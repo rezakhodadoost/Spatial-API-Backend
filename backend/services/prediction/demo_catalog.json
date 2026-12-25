@@ -1,0 +1,28 @@
+[
+  {
+    "task": "flood_risk",
+    "model_version": "v1.0.0",
+    "processing_version": "demo-catalog-1",
+    "target_date": "2025-03-21",
+    "cell_id": "DEMO-FLOOD-001",
+    "bbox": [51.38, 35.68, 51.42, 35.72],
+    "value": 0.25,
+    "label": "illustrative score",
+    "source": "Synthetic educational fixture; not a Tehran hazard assessment",
+    "provenance": "Manually authored demonstration solely to test API contract and serving behavior; no trained model or real observation.",
+    "synthetic": true
+  },
+  {
+    "task": "landcover_change",
+    "model_version": "v1.0.0",
+    "processing_version": "demo-catalog-1",
+    "target_date": "2025-03-21",
+    "cell_id": "DEMO-CHANGE-001",
+    "bbox": [51.38, 35.68, 51.42, 35.72],
+    "value": 0.4,
+    "label": "illustrative change score",
+    "source": "Synthetic educational fixture; not measured land-cover change",
+    "provenance": "Manually authored demonstration solely to test API contract and serving behavior; no trained model or real observation.",
+    "synthetic": true
+  }
+]

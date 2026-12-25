@@ -1,0 +1,5 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","properties":{"name":"Demo cell A","synthetic":true},"geometry":{"type":"Polygon","coordinates":[[[51.38,35.68],[51.40,35.68],[51.40,35.70],[51.38,35.70],[51.38,35.68]]]}},
+{"type":"Feature","properties":{"name":"Demo cell B","synthetic":true},"geometry":{"type":"Polygon","coordinates":[[[51.40,35.68],[51.42,35.68],[51.42,35.70],[51.40,35.70],[51.40,35.68]]]}},
+{"type":"Feature","properties":{"name":"Demo cell C","synthetic":true},"geometry":{"type":"Polygon","coordinates":[[[51.38,35.70],[51.42,35.70],[51.42,35.72],[51.38,35.72],[51.38,35.70]]]}}
+]}

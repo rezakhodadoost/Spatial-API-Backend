@@ -33,6 +33,8 @@ OPS = {
     ("get", "/lst/statistics"): ("LST statistics", "Summarize valid LST pixels; successful results use the configured raster cache TTL."),
     ("get", "/landcover/at-point"): ("Land cover at point", "Read the class code and class name at WGS84 coordinates."),
     ("get", "/landcover/statistics"): ("Land cover statistics", "Summarize class counts, percentages and geodesic areas; results are cached by file version."),
+    ("get", "/models"): ("Published model catalog", "List available precomputed versions and dates; synthetic examples are explicitly identified and disabled by default."),
+    ("post", "/predict"): ("Retrieve precomputed GeoAI prediction", "Return an exact published spatial cell for the requested task, version and date; no on-the-fly model is implied."),
     ("get", "/context"): ("Spatial context", "Return neighborhood, nearby services and available raster values; missing raster results are marked unavailable."),
 }
 
@@ -45,6 +47,7 @@ REQUEST_EXAMPLES = {
     "/spatial/within": {"geometry": POLYGON, "limit": 100, "offset": 0},
     "/spatial/intersects": {"geometry": POLYGON},
     "/spatial/buffer": {"geometry": POINT, "distance": 500},
+    "/predict": {"lat": 35.7, "lon": 51.4, "task": "flood_risk", "model_version": "v1.0.0", "target_date": "2025-03-21"},
 }
 
 PARAMS = {
@@ -117,7 +120,7 @@ def install(app):
             "PostGIS vector operations and Tehran GeoTIFF raster analysis. WGS84 GeoJSON uses longitude, latitude; "
             "distance and radius are meters. Feature lists have bounded pagination. Raster statistics use a "
             "process-local TTL cache; vector reads are uncached. X-Request-ID is returned on responses. "
-            "Real datasets and database setup are required. Prediction endpoints are not implemented."
+            "Real datasets and database setup are required. Prediction endpoints serve configured, precomputed results; synthetic examples require explicit opt-in."
         )
         components = schema.setdefault("components", {}).setdefault("schemas", {})
         err = ErrorResponse.model_json_schema(ref_template="#/components/schemas/{model}")

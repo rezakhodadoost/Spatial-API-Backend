@@ -1,0 +1,6 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","properties":{"name":"Fictional service A","synthetic":true},"geometry":{"type":"Point","coordinates":[51.389,35.689]}},
+{"type":"Feature","properties":{"name":"Fictional service B","synthetic":true},"geometry":{"type":"Point","coordinates":[51.412,35.691]}},
+{"type":"Feature","properties":{"name":"Fictional service C","synthetic":true},"geometry":{"type":"Point","coordinates":[51.390,35.712]}},
+{"type":"Feature","properties":{"name":"Fictional service D","synthetic":true},"geometry":{"type":"Point","coordinates":[51.409,35.710]}}
+]}

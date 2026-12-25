@@ -245,3 +245,10 @@ data/processed/
 
 # Generated test run output (changes on every pytest run)
 docs/testing/results/
+
+# Local GIS and client-run artifacts
+.qgis-home/
+.qgis-runtime/
+.task6-trace/
+results/client/
+metadata/qa_report.json

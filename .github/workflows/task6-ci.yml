@@ -1,4 +1,4 @@
-name: Task 6 verification
+name: Step 08 verification
 on:
   push:
   pull_request:
@@ -22,7 +22,7 @@ jobs:
         run: docker compose config --quiet
       - name: Build and start
         run: |
-          mkdir -p data/processed/raster
+          mkdir -p data/processed/raster data/processed/prediction
           docker compose up -d --build --wait --wait-timeout 180
       - name: Unit regressions and coverage
         run: |
@@ -31,7 +31,7 @@ jobs:
             python -m pip install --target /tmp/qa coverage
             export PYTHONPATH=/tmp/qa:/app:/app/tests
             export COVERAGE_FILE=/tmp/.coverage
-            python -m coverage run --source=backend -m unittest tests.test_delivery_smoke tests.test_task6_regressions -v
+            python -m coverage run --source=backend -m unittest tests.test_delivery_smoke tests.test_task6_regressions tests.test_prediction_service -v
             python -m coverage report -m
           ' | tee evidence/coverage.txt
       - name: PostGIS smoke test
@@ -50,15 +50,17 @@ jobs:
             python -m pip install --target /tmp/qa coverage
             export PYTHONPATH=/tmp/qa:/app:/app/tests
             export COVERAGE_FILE=/tmp/.coverage
-            python -m coverage run --source=backend -m unittest tests.test_delivery_smoke tests.test_task6_regressions -v
-            python -m coverage run --append --source=backend -m pytest tests/test_api.py tests/test_task6_generated_rasters.py -k "not test_ndvi_statistics and not test_lst_statistics" -q -p no:cacheprovider
+            python -m coverage run --source=backend -m unittest tests.test_delivery_smoke tests.test_task6_regressions tests.test_prediction_service -v
+            python -m coverage run --append --source=backend -m pytest tests/test_api.py tests/test_task6_generated_rasters.py tests/test_prediction_endpoint.py -k "not test_ndvi_statistics and not test_lst_statistics" -q -p no:cacheprovider
             python -m coverage report -m
           ' | tee evidence/integration-coverage.txt
 
+      - name: Execute example client notebook
+        run: GEOAI_WRITE_DEMO=1 GEOAI_NOTEBOOK_OUTPUT=evidence/client python scripts/run_client_notebook.py notebooks/GeoAI_Spatial_API_Client.ipynb
       - name: Validate current OpenAPI
         run: |
           curl --fail --silent http://127.0.0.1:8000/openapi.json -o evidence/openapi.json
-          python -c "import json; d=json.load(open('evidence/openapi.json')); assert len(d['paths']) >= 25; assert '/api/v1/ready' in d['paths']"
+          python -c "import json; d=json.load(open('evidence/openapi.json')); assert len(d['paths']) >= 27; assert 'post' in d['paths']['/api/v1/predict']; assert 'get' in d['paths']['/api/v1/models']"
           curl --fail --silent http://127.0.0.1:8000/docs -o evidence/swagger.html
           curl --fail --silent http://127.0.0.1:8000/redoc -o evidence/redoc.html
           docker compose run --rm --no-deps -T -v "$PWD/evidence:/evidence:ro" api sh -ec '

@@ -1,0 +1,27 @@
+digraph GeoAI {
+  graph [rankdir=LR, bgcolor="#ffffff", pad="0.35", nodesep="0.55", ranksep="0.85", fontname="DejaVu Sans", label="GeoAI Step 08 — spatial REST API architecture", labelloc=t, fontsize=22];
+  node [shape=box, style="rounded,filled", fontname="DejaVu Sans", fontsize=12, color="#496075", fillcolor="#f4f7fa", margin="0.17,0.12"];
+  edge [fontname="DejaVu Sans", fontsize=10, color="#64748b", arrowsize=0.75];
+  clients [label="Web / mobile / QGIS\nJupyter client", fillcolor="#dceefc"];
+  gateway [label="FastAPI /api/v1\nValidation · request limits\nRequest ID · JSON errors", fillcolor="#dbeafe"];
+  vector [label="Vector & spatial services\nfilters · pagination", fillcolor="#e8f4eb"];
+  rasters [label="Raster/context services\npoint sampling · TTL cache", fillcolor="#e8f4eb"];
+  predict [label="Prediction service\nversion/date/cell lookup", fillcolor="#e8f4eb"];
+  db [shape=cylinder,label="PostgreSQL / PostGIS\nGiST · B-tree indexes",fillcolor="#e0f2e9"];
+  files [label="Authorized GeoTIFFs\nNDVI · LST · landcover",fillcolor="#fff3d4"];
+  catalog [label="Published prediction catalog\nsource · processing version\nno model trained by API",fillcolor="#fff3d4"];
+  qa [label="Offline preparation & QA\nmetadata · CRS · source license",fillcolor="#fef3c7"];
+  logs [label="Structured logs\nCI / tests / OpenAPI",fillcolor="#f3e8ff"];
+  clients -> gateway [label="HTTP / JSON"];
+  gateway -> vector;
+  gateway -> rasters;
+  gateway -> predict;
+  vector -> db [label="parameterized SQL"];
+  rasters -> files [label="read-only"];
+  rasters -> db [label="context"];
+  predict -> catalog [label="read-only"];
+  qa -> db [label="validated import"];
+  qa -> files [label="processed exports"];
+  qa -> catalog [label="approved model output"];
+  gateway -> logs [style=dashed];
+}
