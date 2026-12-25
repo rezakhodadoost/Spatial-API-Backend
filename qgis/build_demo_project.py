@@ -85,6 +85,10 @@ path=QGIS / "GeoAI_Step_08_Demo.qgs"
 project.setFileName(str(path))
 if not project.write():
     raise RuntimeError("Could not save QGIS project")
+# QGIS also writes a layout layer-source fallback as an absolute path.
+# Normalize that fallback to the same portable relative path as the data sources.
+xml = path.read_text(encoding="utf-8")
+path.write_text(xml.replace(str(QGIS) + "/fixtures/", "./fixtures/"), encoding="utf-8")
 ROOT.joinpath("maps").mkdir(exist_ok=True)
 exporter=QgsLayoutExporter(layout)
 settings=QgsLayoutExporter.ImageExportSettings()
