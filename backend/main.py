@@ -3,6 +3,8 @@ from contextlib import asynccontextmanager
 from backend.routers.rasters import router as rasters_router
 from fastapi import FastAPI
 from backend.observability import configure_logging, RequestLoggingMiddleware
+from backend.prediction_guard import PredictionRequestGuard
+from backend.routers.prediction import router as prediction_router
 from backend.db.pool import open_pool, close_pool
 from backend.exception_handlers import register_exception_handlers
 from backend.routers.neighborhoods import router as neighborhoods_router
@@ -33,6 +35,7 @@ app = FastAPI(
 
 
 configure_logging()
+app.add_middleware(PredictionRequestGuard)
 app.add_middleware(RequestLoggingMiddleware)
 register_exception_handlers(app)
 app.include_router(landcover_router)
@@ -46,6 +49,7 @@ app.include_router(neighborhoods_router)
 app.include_router(ndvi_router)
 app.include_router(lst_router)
 app.include_router(context_router)
+app.include_router(prediction_router)
 
 from backend.openapi_docs import install as install_openapi_docs
 install_openapi_docs(app)

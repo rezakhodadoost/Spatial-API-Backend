@@ -42,8 +42,11 @@ services:
       DB_POOL_MAX_SIZE: ${DB_POOL_MAX_SIZE:-10}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       RASTER_CACHE_TTL_SECONDS: ${RASTER_CACHE_TTL_SECONDS:-60}
+      PREDICTION_ENABLE_DEMO: ${PREDICTION_ENABLE_DEMO:-false}
+      PREDICTION_CATALOG_PATH: ${PREDICTION_CATALOG_PATH:-}
     volumes:
       - ./data/processed/raster:/app/data/processed/raster:ro
+      - ./data/processed/prediction:/app/data/processed/prediction:ro
     ports:
       - "127.0.0.1:8000:8000"
     healthcheck:
