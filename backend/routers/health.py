@@ -35,3 +35,23 @@ async def health():
             "timestamp": datetime.now(timezone.utc).isoformat(),
         }
     }
+
+
+@router.get("/ready", summary="Database readiness check", responses={503: {"description": "PostGIS is not ready"}})
+async def ready():
+    from fastapi.responses import JSONResponse
+    from backend.exception_handlers import error_payload
+
+    if db_pool.pool is not None:
+        try:
+            async with db_pool.pool.connection(timeout=3) as connection:
+                cursor = await connection.execute(
+                    "SELECT PostGIS_Version(), to_regclass('layers'), to_regclass('features')"
+                )
+                version, layers, features = await cursor.fetchone()
+                if version and layers and features:
+                    return {"success": True, "data": {"status": "ready"}}
+        except Exception:
+            pass
+    return JSONResponse(status_code=503, content=error_payload(
+        "DATABASE_UNAVAILABLE", "PostGIS or required tables are not ready."))
