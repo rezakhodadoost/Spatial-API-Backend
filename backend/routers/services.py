@@ -1,4 +1,4 @@
-﻿from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, HTTPException, Query
 
 from backend.services.service_service import (
     list_services,
@@ -56,7 +56,10 @@ async def get_service_by_id(service_id: int):
             detail="Service ID must be positive",
         )
 
-    result = await get_service(service_id)
+    try:
+        result = await get_service(service_id)
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail="Database unavailable") from exc
 
     if result is None:
         raise HTTPException(

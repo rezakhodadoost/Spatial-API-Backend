@@ -2,7 +2,6 @@ from backend.routers.services import router as services_router
 from contextlib import asynccontextmanager
 from backend.routers.rasters import router as rasters_router
 from fastapi import FastAPI
-from backend.routers.spatial import router as spatial_router
 from backend.db.pool import open_pool, close_pool
 from backend.exception_handlers import register_exception_handlers
 from backend.routers.neighborhoods import router as neighborhoods_router
@@ -25,7 +24,7 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(
-    title="Spatial API (Stub)",
+    title="Spatial API",
     version="1.0.0",
     description="Backend API for serving spatial data and GeoAI results.",
     lifespan=lifespan,

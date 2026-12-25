@@ -39,6 +39,8 @@ async def get_neighborhoods(
 
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail="Database unavailable") from exc
 
 
 @router.get("/{neighborhood_id}")
@@ -60,5 +62,5 @@ async def get_neighborhood_by_id(neighborhood_id: int):
 
         return result
 
-    except HTTPException:
-        raise
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail="Database unavailable") from exc
