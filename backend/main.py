@@ -46,3 +46,6 @@ app.include_router(neighborhoods_router)
 app.include_router(ndvi_router)
 app.include_router(lst_router)
 app.include_router(context_router)
+
+from backend.openapi_docs import install as install_openapi_docs
+install_openapi_docs(app)
