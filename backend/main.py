@@ -2,6 +2,7 @@ from backend.routers.services import router as services_router
 from contextlib import asynccontextmanager
 from backend.routers.rasters import router as rasters_router
 from fastapi import FastAPI
+from backend.observability import configure_logging, RequestLoggingMiddleware
 from backend.db.pool import open_pool, close_pool
 from backend.exception_handlers import register_exception_handlers
 from backend.routers.neighborhoods import router as neighborhoods_router
@@ -31,6 +32,8 @@ app = FastAPI(
 )
 
 
+configure_logging()
+app.add_middleware(RequestLoggingMiddleware)
 register_exception_handlers(app)
 app.include_router(landcover_router)
 app.include_router(health_router)
