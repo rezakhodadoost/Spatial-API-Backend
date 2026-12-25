@@ -22,7 +22,7 @@ def _feature(row):
         "type": "Feature",
         "id": str(row["id"]),
         "geometry": geometry,
-        "properties": row["properties"] or {},
+        "properties": {**(row["properties"] or {}), **({"distance_m": float(row["distance_m"])} if "distance_m" in row else {})},
     }
 
 
@@ -101,19 +101,18 @@ async def nearby(
         SELECT
             f.id::text AS id,
             ST_AsGeoJSON(f.geom) AS geometry,
-            f.properties
+            f.properties,
+            ST_Distance(f.geom::geography,
+                ST_SetSRID(ST_MakePoint(%s, %s), 4326)::geography) AS distance_m
         FROM features f
         WHERE {where_clause}
-        ORDER BY ST_Distance(
-            f.geom::geography,
-            ST_SetSRID(ST_MakePoint(%s, %s), 4326)::geography
-        )
+        ORDER BY distance_m, f.id
         LIMIT %s OFFSET %s
     """
 
     rows = await _features_query(
         query,
-        tuple(params + [lng, lat, limit, offset]),
+        tuple([lng, lat] + params + [limit, offset]),
     )
 
     return {
@@ -163,19 +162,18 @@ async def nearest(
         SELECT
             id::text AS id,
             ST_AsGeoJSON(geom) AS geometry,
-            properties
+            properties,
+            ST_Distance(geom::geography,
+                ST_SetSRID(ST_MakePoint(%s, %s), 4326)::geography) AS distance_m
         FROM features
         {where_clause}
-        ORDER BY ST_Distance(
-            geom::geography,
-            ST_SetSRID(ST_MakePoint(%s, %s), 4326)::geography
-        )
+        ORDER BY distance_m, id
         LIMIT %s
     """
 
     rows = await _features_query(
         query,
-        tuple(params + [lng, lat, k]),
+        tuple([lng, lat] + params + [k]),
     )
 
     return {

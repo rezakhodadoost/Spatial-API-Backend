@@ -72,7 +72,7 @@ async def get_context(
                     ST_SetSRID(ST_MakePoint(%s, %s), 4326)::geography,
                     %s
                 )
-                ORDER BY distance_m
+                ORDER BY distance_m, f.id
                 LIMIT %s
                 """,
                 (
