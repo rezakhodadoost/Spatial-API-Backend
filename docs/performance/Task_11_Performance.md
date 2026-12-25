@@ -21,3 +21,15 @@ python scripts/benchmark_postgis.py --label after --output after.json
 Record row counts, index/seq scan, shared hit/read blocks, planning/execution times (three repetitions), query parameters and API payload bytes with/without simplification. Compare medians on identical hardware/data. Index creation can lock writes; use a maintenance window or DBA-reviewed concurrent migration. The benchmark script uses read-only transactions and bounded statement timeout.
 
 **CI benchmark:** GitHub Actions creates a separate disposable benchmark database containing 25,000 synthetic Tehran-area grid points, records three EXPLAIN ANALYZE BUFFERS runs before and after migration 002, and uploads raw JSON as a workflow artifact. Synthetic results must not be interpreted as measured performance on actual Tehran data. Representative-data benchmark remains a release acceptance item.
+
+## Measured synthetic benchmark, 2026-12-25
+
+[CI run 51761961008](https://github.com/rezakhodadoost/Spatial-API-Backend/actions/runs/51761961008), 25,000 synthetic points, median of three execution timings per query:
+
+| Query | Before (ms) | After (ms) | Change |
+|---|---:|---:|---:|
+| bbox | 2.341 | 2.341 | 0.0% |
+| nearby | 37.786 | 0.233 | -99.4% |
+| class | 3.656 | 0.124 | -96.6% |
+
+Raw EXPLAIN JSON and buffers are in the [artifact](https://github.com/rezakhodadoost/Spatial-API-Backend/actions/runs/51761961008/artifacts/17839546031). Timings are runner- and dataset-specific, not actual Tehran production results. BBox already had a geometry GiST; no improvement was observed on this fixture.

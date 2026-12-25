@@ -17,3 +17,5 @@ The API runs as a non-root user and binds to localhost on the host. PostGIS is a
 Only for a deliberately disposable environment, `docker compose down -v` removes the database volume permanently. Back up persistent data before applying migrations. Avoid exposing this unauthenticated development API or the database to the public internet.
 
 **Verification:** repository includes CI that builds services and exercises live CRUD; Docker and PostGIS executables were not available in the authoring environment.
+
+**CI evidence (2026-12-25):** [run 51761961008](https://github.com/rezakhodadoost/Spatial-API-Backend/actions/runs/51761961008) built the non-root image, applied 001 and 002, started the database and API, passed readiness, executed live CRUD/spatial smoke and real PostGIS integration against a separate test database. The first run revealed a missing Rasterio shared library and the Dockerfile was corrected.
