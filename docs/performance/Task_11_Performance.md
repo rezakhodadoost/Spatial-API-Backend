@@ -20,4 +20,4 @@ python scripts/benchmark_postgis.py --label after --output after.json
 
 Record row counts, index/seq scan, shared hit/read blocks, planning/execution times (three repetitions), query parameters and API payload bytes with/without simplification. Compare medians on identical hardware/data. Index creation can lock writes; use a maintenance window or DBA-reviewed concurrent migration. The benchmark script uses read-only transactions and bounded statement timeout.
 
-**Status:** source changes and benchmark harness supplied; no PostGIS server or representative data available locally, so actual EXPLAIN timings remain pending.
+**CI benchmark:** GitHub Actions creates a separate disposable benchmark database containing 25,000 synthetic Tehran-area grid points, records three EXPLAIN ANALYZE BUFFERS runs before and after migration 002, and uploads raw JSON as a workflow artifact. Synthetic results must not be interpreted as measured performance on actual Tehran data. Representative-data benchmark remains a release acceptance item.
