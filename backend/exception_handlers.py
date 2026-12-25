@@ -17,6 +17,12 @@ def error_payload(code: str, message: str, details: list[dict] | None = None):
 
 
 async def validation_error_handler(request: Request, exc: RequestValidationError):
+    if any(err.get("type") == "json_invalid" for err in exc.errors()):
+        return JSONResponse(
+            status_code=400,
+            content=error_payload("BAD_REQUEST", "Malformed JSON request body."),
+        )
+
     details = []
 
     for err in exc.errors():
@@ -49,6 +55,18 @@ async def http_exception_handler(request: Request, exc: StarletteHTTPException):
     elif exc.status_code == 405:
         code = "METHOD_NOT_ALLOWED"
         message = "The HTTP method is not allowed for this endpoint."
+
+    elif exc.status_code == 400:
+        code = "BAD_REQUEST"
+        message = str(exc.detail)
+
+    elif exc.status_code == 415:
+        code = "UNSUPPORTED_MEDIA_TYPE"
+        message = "Request body must use a supported content type."
+
+    elif exc.status_code == 503:
+        code = "DATABASE_UNAVAILABLE"
+        message = "Database service is temporarily unavailable."
 
     else:
         code = "HTTP_ERROR"
