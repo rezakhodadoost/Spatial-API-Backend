@@ -1,186 +1,93 @@
 # Spatial API Backend
 
-A RESTful backend API built with **FastAPI** for managing spatial data and providing basic spatial operations.
+FastAPI backend for Tehran spatial data and GeoAI results, using PostgreSQL/PostGIS for vector data and GeoTIFF files for raster analysis.
 
-> **Project Status:** Initial Stub Version (v1.0.0)  
-> The current implementation uses mock data. Database integration and real spatial data processing are not configured yet.
+## Start locally
 
-## Features
-
-- Health check endpoint
-- Layer management (Create, Read, Delete)
-- Feature management (Create, Read, Update, Delete)
-- Spatial query endpoints
-- GeoJSON-based data models
-- Input validation using Pydantic
-- Standardized API error responses
-- Automated API tests using Pytest
-
-## Tech Stack
-
-- Python 3.14.7
-- FastAPI 0.165.0
-- Pydantic 2.14.4
-- Uvicorn 0.54.0
-- Pytest 9.2.0
-
-## Project Structure
-
-```text
-spatial-api-backend/
-│
-├── backend/
-│   ├── db/
-│   ├── routers/
-│   │   ├── health.py
-│   │   ├── layers.py
-│   │   ├── features.py
-│   │   └── spatial.py
-│   │
-│   ├── schemas/
-│   │   └── models.py
-│   │
-│   ├── services/
-│   │   ├── mock_data.py
-│   │   ├── layer_service.py
-│   │   ├── feature_service.py
-│   │   └── spatial_service.py
-│   │
-│   ├── exception_handlers.py
-│   └── main.py
-│
-├── config/
-├── docs/
-├── tests/
-│   └── test_api.py
-│
-├── README.md
-└── .gitignore
-```
-
-## Installation
-
-Clone the repository:
-
-```bash
-git clone <repository-url>
-cd spatial-api-backend
-```
-
-Create a virtual environment:
+Use a Python environment supported by the geospatial dependencies (the original project used Python 3.14). From the repository root:
 
 ```bash
 python -m venv .venv
+# Linux/macOS: source .venv/bin/activate
+# Windows PowerShell: .venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
 ```
 
-Activate the virtual environment on Windows:
+Copy `.env.example` to `.env` and set your PostgreSQL connection. Create the database first, enable PostGIS and apply the migration with a database administrator or owner:
 
-```powershell
-.venv\Scripts\Activate.ps1
+```sql
+CREATE EXTENSION IF NOT EXISTS postgis;
 ```
-
-Install dependencies:
 
 ```bash
-python -m pip install fastapi uvicorn pytest httpx
+psql -d spatial_db -f backend/db/migrations/001_create_spatial_tables.sql
+psql -d spatial_db -f backend/db/migrations/002_performance_indexes.sql
+python run.py
 ```
 
-## Running the Application
+The API listens on http://127.0.0.1:8000. Launch from the repository root because raster paths are relative to it.
 
-Start the development server:
-
-```bash
-uvicorn backend.main:app --reload
-```
-
-The API will be available at:
-
-```text
-http://127.0.0.1:8000
-```
-
-### API Documentation
-
-FastAPI automatically generates interactive API documentation.
-
-- Swagger UI: http://127.0.0.1:8000/docs
+- Swagger: http://127.0.0.1:8000/docs
 - ReDoc: http://127.0.0.1:8000/redoc
-- OpenAPI Schema: http://127.0.0.1:8000/openapi.json
+- OpenAPI: http://127.0.0.1:8000/openapi.json
+- Health: http://127.0.0.1:8000/api/v1/health
 
-## API Endpoints
+## API coverage (current implementation)
 
-Base URL:
+All routes below are under `/api/v1`. The generated OpenAPI schema is the authoritative list of deployed routes; revised contract documents also contain proposed capabilities.
 
-```text
-/api/v1
-```
+| Area | Methods and paths |
+|---|---|
+| Health | GET /health, /ready |
+| Layers | GET, POST /layers; GET, DELETE /layers/{layer_id} |
+| Features | GET, POST /layers/{layer_id}/features; GET, PUT, DELETE /layers/{layer_id}/features/{feature_id} |
+| Spatial | GET /spatial/nearby, /nearest, /distance; POST /spatial/within, /intersects, /buffer |
+| Neighborhoods | GET /neighborhoods, /neighborhoods/{neighborhood_id} |
+| Services | GET /services, /services/{service_id} |
+| Rasters | GET /rasters/{filename}/metadata, /download |
+| Raster analysis | GET /ndvi/at-point, /ndvi/statistics, /lst/at-point, /lst/statistics, /landcover/at-point, /landcover/statistics |
+| Context | GET /context |
 
-### Health
+Feature queries support bbox, category, class, date, limit, offset and optional simplify_tolerance. Vector geometries use WGS84 longitude/latitude. API response envelopes may contain a GeoJSON FeatureCollection within `data`; extract that object for GIS clients expecting bare GeoJSON.
 
-| Method | Endpoint | Description |
-|---|---|---|
-| GET | `/health` | Check API status |
+## Data
 
-### Layers
+Real datasets are not included in the repository. Place authorized processed rasters in `data/processed/raster/`:
+- `tehran_ndvi_2021-09-14.tif`
+- `tehran_lst_2021-09-13.tif`
+- `tehran_landcover_2021.tif`
 
-| Method | Endpoint | Description |
-|---|---|---|
-| GET | `/layers` | List layers |
-| POST | `/layers` | Create a layer |
-| GET | `/layers/{layer_id}` | Get a layer |
-| DELETE | `/layers/{layer_id}` | Delete a layer |
+The import services in `backend/services/` cover neighborhood and service data. See [data resources](docs/data/Data_Resources_Report.md) and [data schema](docs/data/Data_Schema_Report.md) before importing. Do not commit credentials, private datasets or real `.env` files.
 
-### Features
+## Docker
 
-| Method | Endpoint | Description |
-|---|---|---|
-| GET | `/layers/{layer_id}/features` | List features (`bbox`, `category`, `limit`, `offset`) |
-| GET | `/layers/{layer_id}/features/{feature_id}` | Get a feature |
-| POST | `/layers/{layer_id}/features` | Create a feature |
-| PUT | `/layers/{layer_id}/features/{feature_id}` | Update a feature |
-| DELETE | `/layers/{layer_id}/features/{feature_id}` | Delete a feature |
+See [Docker guide](docs/deployment/Docker_Guide.md) for repeatable API/PostGIS deployment.
 
-### Spatial (generic)
+## Verification
 
-`GET /spatial/nearby`, `GET /spatial/nearest`, `POST /spatial/within`, `POST /spatial/intersects`,
-`GET /spatial/distance`, `POST /spatial/buffer` — see `docs/api/API_Documentation.md`.
-
-### Tehran Spatial Context (Task 3)
-
-| Method | Endpoint | Description |
-|---|---|---|
-| GET | `/health` | API status + database status (`ok` / `not_configured` / `unavailable`) |
-| GET | `/neighborhoods` | Neighborhoods as GeoJSON FeatureCollection (`bbox`, `q`, `limit`, `offset`, `include_geometry`, `crs`) |
-| GET | `/neighborhoods/{neighborhood_id}` | One neighborhood |
-| GET | `/services` | Urban services (`bbox`, `category`, `neighborhood_id`, `q`, `limit`, `offset`, `crs`) |
-| GET | `/landcover` | Land cover (`bbox`, `class`, `date` or `start_date`+`end_date`, `limit`, `offset`, `crs`) |
-| GET | `/context?lat=&lon=` | Neighborhood, land cover and NDVI/LST summary for a point (optional `date`) |
-
-Details, error codes and examples: `docs/api/API_Documentation.md` (section 11).
-
-## Validation Reports and Evidence
-
-The existing [testing documentation, screenshots, and response samples](docs/testing/README.md) are indexed in one place.
-
-## Running the Tests
+Run the independent validation smoke tests:
 
 ```bash
-python -m pytest -q
+python -m unittest tests.test_delivery_smoke tests.test_task6_regressions -v
 ```
 
-Tests of the Task 3 endpoints use a fake repository (`tests/conftest.py`), so no database is needed.
-The fake data lives only inside the tests and is never served by the real API.
+For PostGIS integration, create a separate `spatial_test_db`, apply the same migration and use `.env.test.example` as a template. Install development dependencies, place the expected raster inputs, then run:
 
-## Database Layer
+```bash
+python -m pip install -r requirements-dev.txt
+python -m pytest tests/test_api.py -q
+```
 
-`backend/db/repository.py` defines the contract (`SpatialRepository`) between the HTTP layer and the
-PostGIS layer. Until a real implementation is wired in `backend/db/dependencies.py`, `/health` reports
-`database: "not_configured"` and the data endpoints return a controlled `503 SERVICE_UNAVAILABLE`.
+The existing Mock-era contract tests and reports are historical evidence, not proof of the current PostGIS build. Review their known mismatches before using the entire pytest suite as a release gate.
 
-## Configuration
+## Documentation
 
-| Variable | Default | Description |
-|---|---|---|
-| `STUDY_AREA_BBOX` | `51.05,35.50,51.75,35.90` | `minLon,minLat,maxLon,maxLat` of the study area (Tehran) used to validate coordinates |
+- [Project overview](docs/project/project_overview.md)
+- [Delivery and task plan](docs/project/task_plan.md)
+- [API documentation](docs/api/API_Documentation.md)
+- [Revised API contract](docs/api/API_Contract_Revised.md)
+- [Validation specification](docs/api/Validation_Specification_Revised.md)
+- [Validation reports](docs/testing/README.md)
+- [QGIS requirements](docs/spatial/Visualization_Requirements.md)
 
-Never commit credentials or a real `.env` file (`.env` is in `.gitignore`).
+The prediction/model endpoints proposed in the contract are not implemented on this baseline. See the delivery plan for open acceptance items.

@@ -63,10 +63,8 @@ async def list_features(
     source_date: date | None = None,
     limit: int = 100,
     offset: int = 0,
+    simplify_tolerance: float = 0,
 ):
-    if db_pool.pool is None:
-        raise RuntimeError("Database connection is not available")
-
     bbox_values = None
 
     if bbox is not None:
@@ -92,6 +90,9 @@ async def list_features(
             and min_lat <= max_lat
         ):
             raise ValueError("Invalid bbox coordinates")
+
+    if db_pool.pool is None:
+        raise RuntimeError("Database connection is not available")
 
     async with db_pool.pool.connection() as connection:
         if not await _layer_exists(connection, layer_id):
@@ -135,10 +136,18 @@ async def list_features(
             )
             total = (await cursor.fetchone())[0]
 
+        # Simplification changes only the returned geometry, never filtering/counting.
+        geometry_expression = "geom"
+        geometry_params = []
+        if not math.isfinite(simplify_tolerance) or not 0 <= simplify_tolerance <= 0.01:
+            raise ValueError("Invalid simplification tolerance")
+        if simplify_tolerance:
+            geometry_expression = "ST_SimplifyPreserveTopology(geom, %s)"
+            geometry_params = [simplify_tolerance]
         query = f"""
             SELECT
                 id::text AS id,
-                ST_AsGeoJSON(geom) AS geometry,
+                ST_AsGeoJSON({geometry_expression}) AS geometry,
                 properties
             FROM features
             WHERE {where_clause}
@@ -149,7 +158,7 @@ async def list_features(
         async with connection.cursor(row_factory=dict_row) as cursor:
             await cursor.execute(
                 query,
-                tuple(params + [limit, offset]),
+                tuple(geometry_params + params + [limit, offset]),
             )
             rows = await cursor.fetchall()
 

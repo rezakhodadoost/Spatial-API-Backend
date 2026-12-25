@@ -5,7 +5,8 @@ import psycopg
 from pathlib import Path
 from uuid import uuid4
 import pytest
-from dotenv import load_dotenv
+from dotenv import dotenv_values
+from psycopg.conninfo import conninfo_to_dict
 
 
 # سازگاری psycopg با event loop در ویندوز
@@ -19,27 +20,16 @@ if os.name == "nt":
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 TEST_ENV_FILE = PROJECT_ROOT / ".env.test"
 
-if not TEST_ENV_FILE.exists():
-    raise RuntimeError(
-        f".env.test was not found: {TEST_ENV_FILE}"
-    )
+if not TEST_ENV_FILE.is_file():
+    pytest.skip("Integration tests require a dedicated .env.test", allow_module_level=True)
 
-load_dotenv(TEST_ENV_FILE, override=True)
+test_config = dotenv_values(TEST_ENV_FILE)
+database_url = test_config.get("DATABASE_URL")
+if not database_url or conninfo_to_dict(database_url).get("dbname") != "spatial_test_db":
+    raise RuntimeError("Tests must use the dedicated spatial_test_db database.")
 
 import backend.services.context_service as context_service
-
-database_url = os.getenv("DATABASE_URL", "")
-
-if not database_url:
-    raise RuntimeError(
-        "DATABASE_URL is missing in .env.test"
-    )
-
-if "spatial_test_db" not in database_url:
-    raise RuntimeError(
-        "Tests must run against spatial_test_db. "
-        "Check DATABASE_URL in .env.test"
-    )
+from backend.config.settings import settings
 
 
 from fastapi.testclient import TestClient
@@ -51,8 +41,16 @@ BASE_URL = "/api/v1"
 
 @pytest.fixture(scope="module")
 def client():
-    with TestClient(app) as test_client:
-        yield test_client
+    # conftest may already have imported the app and loaded .env. Explicitly
+    # override its settings only for this integration-test module.
+    with psycopg.connect(database_url) as connection:
+        assert connection.execute("SELECT current_database()").fetchone()[0] == "spatial_test_db"
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(settings, "DATABASE_URL", database_url)
+        patch.setattr(settings, "DB_POOL_MIN_SIZE", int(test_config.get("DB_POOL_MIN_SIZE") or 2))
+        patch.setattr(settings, "DB_POOL_MAX_SIZE", int(test_config.get("DB_POOL_MAX_SIZE") or 10))
+        with TestClient(app) as test_client:
+            yield test_client
 
 
 def response_data(response):

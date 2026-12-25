@@ -1,4 +1,7 @@
 
+import json
+import math
+
 from typing import Any, Generic, Literal, Optional, TypeVar
 
 from pydantic import BaseModel, Field, model_validator
@@ -71,10 +74,17 @@ class Geometry(BaseModel):
             if not isinstance(position, (list, tuple)):
                 raise ValueError("Position must be an array.")
 
-            if len(position) < 2:
+            if len(position) not in (2, 3):
                 raise ValueError(
-                    "Position must contain longitude and latitude."
+                    "Position must contain two or three numeric coordinates."
                 )
+
+            if any(
+                isinstance(value, bool) or not isinstance(value, (int, float))
+                or not math.isfinite(value)
+                for value in position
+            ):
+                raise ValueError("Position coordinates must be finite numbers.")
 
             lng, lat = position[0], position[1]
 
@@ -116,7 +126,7 @@ class Geometry(BaseModel):
             for position in ring:
                 validate_position(position)
 
-            if list(ring[0])[:2] != list(ring[-1])[:2]:
+            if list(ring[0]) != list(ring[-1]):
                 raise ValueError(
                     "Polygon ring must be closed."
                 )
@@ -197,6 +207,24 @@ class LayerCreate(BaseModel):
 
 
 
+def validate_feature_properties(properties):
+    if properties is None:
+        return
+    try:
+        size = len(json.dumps(properties, ensure_ascii=False, allow_nan=False).encode("utf-8"))
+    except (ValueError, TypeError) as exc:
+        raise ValueError("Properties must contain valid JSON values.") from exc
+    if size > 10 * 1024:
+        raise ValueError("Properties size must not exceed 10 KB.")
+    for key, maximum in (("name", 200), ("category", 50)):
+        value = properties.get(key)
+        if value is not None:
+            if not isinstance(value, str):
+                raise ValueError(f"properties.{key} must be a string.")
+            if len(value) > maximum:
+                raise ValueError(f"properties.{key} must not exceed {maximum} characters.")
+
+
 class FeatureCreate(BaseModel):
     type: Literal["Feature"]
     geometry: Geometry
@@ -204,54 +232,7 @@ class FeatureCreate(BaseModel):
 
     @model_validator(mode="after")
     def validate_properties(self):
-        if self.properties is None:
-            return self
-
-        import json
-
-        properties = self.properties
-
-        # Check properties size (maximum 10 KB)
-        properties_size = len(
-            json.dumps(
-                properties,
-                ensure_ascii=False,
-            ).encode("utf-8")
-        )
-
-        if properties_size > 10 * 1024:
-            raise ValueError(
-                "Properties size must not exceed 10 KB."
-            )
-
-        # Check name length
-        name = properties.get("name")
-
-        if name is not None:
-            if not isinstance(name, str):
-                raise ValueError(
-                    "properties.name must be a string."
-                )
-
-            if len(name) > 200:
-                raise ValueError(
-                    "properties.name must not exceed 200 characters."
-                )
-
-        # Check category length
-        category = properties.get("category")
-
-        if category is not None:
-            if not isinstance(category, str):
-                raise ValueError(
-                    "properties.category must be a string."
-                )
-
-            if len(category) > 50:
-                raise ValueError(
-                    "properties.category must not exceed 50 characters."
-                )
-
+        validate_feature_properties(self.properties)
         return self
 
 
@@ -279,12 +260,20 @@ class FeatureUpdate(BaseModel):
                 "properties cannot be null."
             )
 
+        validate_feature_properties(self.properties)
         return self
 
 
 
 class WithinBody(BaseModel):
     geometry: Geometry
+
+    @model_validator(mode="after")
+    def validate_area(self):
+        if self.geometry.type not in ("Polygon", "MultiPolygon"):
+            raise ValueError("Within requires a Polygon or MultiPolygon.")
+        return self
+
     layer_id: Optional[int] = Field(None, gt=0)
     limit: int = Field(100, ge=1, le=1000)
     offset: int = Field(0, ge=0)
