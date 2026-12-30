@@ -9,6 +9,9 @@ from unittest.mock import patch
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from backend.config.settings import settings
+from backend.db import pool as db_pool
+from backend.main import app as spatial_app
 from backend.observability import RequestLoggingMiddleware
 from backend.openapi_docs import install, OPS
 from backend.services.raster.cache import raster_statistics_cache
@@ -89,6 +92,41 @@ class ObservabilityTests(unittest.TestCase):
         self.assertIn("X-Request-ID", op["responses"]["200"]["headers"])
         self.assertEqual(op["responses"]["500"]["content"]["application/json"]["schema"]["$ref"],
                          "#/components/schemas/ErrorResponse")
+
+
+class OfflineSpatialTests(unittest.TestCase):
+    def setUp(self):
+        # Even with a real development .env, these tests never open its pool.
+        self.settings_patch = patch.object(settings, "DATABASE_URL", "")
+        self.settings_patch.start()
+        self.addCleanup(self.settings_patch.stop)
+        self.client_context = TestClient(spatial_app, raise_server_exceptions=False)
+        self.client = self.client_context.__enter__()
+        self.addCleanup(self.client_context.__exit__, None, None, None)
+
+    def test_readiness_and_spatial_failure_without_database(self):
+        self.assertIsNone(db_pool.pool)
+        health = self.client.get("/api/v1/health")
+        self.assertEqual(health.status_code, 200)
+        self.assertEqual(health.json()["data"]["database"], "not_configured")
+        for url in ("/api/v1/ready",
+                    "/api/v1/spatial/nearby?lat=35.7&lng=51.4&radius=500"):
+            with self.subTest(url=url):
+                response = self.client.get(url)
+                self.assertEqual(response.status_code, 503)
+                self.assertEqual(response.json()["error"]["code"], "DATABASE_UNAVAILABLE")
+
+    def test_nearby_rejects_bad_coordinates_before_database_access(self):
+        for params in ({"lat": 91, "lng": 51.4, "radius": 500},
+                       {"lat": 35.7, "lng": 181, "radius": 500},
+                       {"lat": "bad", "lng": 51.4, "radius": 500},
+                       {"lat": 35.7, "lng": 51.4, "radius": 0},
+                       {"lat": 35.7, "lng": 51.4, "radius": 50001},
+                       {"lat": 35.7, "lng": 51.4}):
+            with self.subTest(params=params):
+                response = self.client.get("/api/v1/spatial/nearby", params=params)
+                self.assertEqual(response.status_code, 422, response.text)
+                self.assertEqual(response.json()["error"]["code"], "VALIDATION_ERROR")
 
 
 if __name__ == "__main__":

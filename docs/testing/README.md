@@ -20,3 +20,7 @@
 - [Error responses](samples/error_responses.json)
 
 These files are existing validation artifacts, not a new execution of the test suite.
+
+## Current versus historical test profiles
+
+The four Mock-era modules (`test_cases.py`, `test_error_format.py`, `test_feature_collection.py`, `test_filters_pagination.py`) remain available with `python -m pytest -m legacy_contract --require-postgis -ra`. The normal pytest run selects the current suite only; deselected tests are not successes. See the [root README](../../README.md#current-pytest-suite) for test-database preparation and strict execution. Run the legacy profile before generating the historical matrix reports.

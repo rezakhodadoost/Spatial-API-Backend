@@ -1,6 +1,9 @@
 """GeoJSON structure checks (RFC 7946): FeatureCollection / Feature / Geometry / Properties."""
 import pytest
 
+# Historical Mock-era contract; run explicitly for gap analysis.
+pytestmark = pytest.mark.legacy_contract
+
 from cases import FEATURES, NEAREST, NEARBY, P, POLY, WITHIN, INTERSECTS
 from conftest import known_issue
 

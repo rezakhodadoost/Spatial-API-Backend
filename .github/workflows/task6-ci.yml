@@ -50,8 +50,7 @@ jobs:
             python -m pip install --target /tmp/qa coverage
             export PYTHONPATH=/tmp/qa:/app:/app/tests
             export COVERAGE_FILE=/tmp/.coverage
-            python -m coverage run --source=backend -m unittest tests.test_delivery_smoke tests.test_task6_regressions tests.test_prediction_service -v
-            python -m coverage run --append --source=backend -m pytest tests/test_api.py tests/test_task6_generated_rasters.py tests/test_prediction_endpoint.py -k "not test_ndvi_statistics and not test_lst_statistics" -q -p no:cacheprovider
+            python -m coverage run --source=backend -m pytest --require-postgis --require-rasters -q -p no:cacheprovider
             python -m coverage report -m
           ' | tee evidence/integration-coverage.txt
 

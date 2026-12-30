@@ -93,14 +93,41 @@ Run the independent validation smoke tests:
 python -m unittest tests.test_delivery_smoke tests.test_task6_regressions tests.test_prediction_service -v
 ```
 
-For PostGIS integration, create a separate `spatial_test_db`, apply the same migration and use `.env.test.example` as a template. Install development dependencies, place the expected raster inputs, then run:
+### Current pytest suite
+
+Install dependencies and run the current tests:
 
 ```bash
-python -m pip install -r requirements-dev.txt
-python -m pytest tests/test_api.py -q
+python -m pip install -r requirements.txt -r requirements-dev.txt
+python -m pytest -ra
 ```
 
-The existing Mock-era contract tests and reports are historical evidence, not proof of the current PostGIS build. Review their known mismatches before using the entire pytest suite as a release gate.
+By default, the historical Mock-era tests are **deselected**, not counted as passes. Current PostGIS integration tests skip if no dedicated test configuration exists; raster tests requiring absent files also skip. A skipped integration test is not evidence that PostGIS works.
+
+For a strict verification on Windows PowerShell, with PostgreSQL running:
+
+```powershell
+# Only create the config if it is absent; never replace an existing one.
+if (-not (Test-Path .env.test)) { Copy-Item .env.test.example .env.test }
+notepad .env.test
+# Set the test connection string and keep its database name spatial_test_db.
+python scripts/prepare_test_db.py --create
+python -m pytest --require-postgis --require-rasters -ra
+```
+
+The account used for setup needs CREATE DATABASE and PostGIS privileges, or an administrator can create the dedicated database and enable PostGIS first; then use `python scripts/prepare_test_db.py` without `--create`. The setup script only applies migrations to `spatial_test_db`; do not commit `.env.test`. Integration tests explicitly override application settings and start/stop the FastAPI lifespan. No tests should connect to the normal `.env` database.
+
+The strict command expects the three authorized rasters listed above at their documented paths. Exact real-data statistics require the original datasets. To exercise synthetic raster statistics independently without changing those files, use a disposable checkout or the GitHub Actions workflow; set `TASK6_SYNTHETIC_RASTERS=1` only with fixtures from `scripts/generate_test_rasters.py`. Synthetic results are not validation of Tehran's real rasters.
+
+### Historical contract gap analysis
+
+The Mock-era test matrix and reports remain available; their IDs, expected responses and strict xfail markers have not been rewritten. Run them explicitly to measure outstanding compatibility gaps against the current PostGIS backend:
+
+```bash
+python -m pytest -m legacy_contract --require-postgis -ra
+```
+
+These tests contain obsolete mock IDs (e.g. `l_01`, `f_1001`) and historical contract expectations. Failures and unexpected passes in this diagnostic run require review; they are not counted as current-suite successes.
 
 ## Documentation
 

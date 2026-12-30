@@ -1,6 +1,9 @@
 """Error-response format (API_Contract_Revised.md section 0.2) and HTTP-level behaviour."""
 import pytest
 
+# Historical Mock-era contract; run explicitly for gap analysis.
+pytestmark = pytest.mark.legacy_contract
+
 from cases import FEATURES, NEARBY, NEAREST, P, WITHIN, POLY
 from conftest import known_issue
 
