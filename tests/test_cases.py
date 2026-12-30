@@ -1,6 +1,9 @@
 """Data-driven validation tests: one pytest test per row of tests/cases.py."""
 import pytest
 
+# Historical Mock-era contract; run explicitly for gap analysis.
+pytestmark = pytest.mark.legacy_contract
+
 from cases import ALL_CASES
 from conftest import issue_marks, send
 

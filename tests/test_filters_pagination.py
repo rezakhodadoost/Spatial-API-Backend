@@ -6,6 +6,9 @@ real data is connected.
 """
 import pytest
 
+# Historical Mock-era contract; run explicitly for gap analysis.
+pytestmark = pytest.mark.legacy_contract
+
 from cases import FEATURES, NEARBY
 from conftest import known_issue
 

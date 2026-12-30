@@ -1,56 +1,19 @@
-
-import asyncio
+"""Integration tests against a dedicated PostgreSQL/PostGIS database."""
 import os
 import psycopg
-from pathlib import Path
 from uuid import uuid4
+
 import pytest
-from dotenv import dotenv_values
-from psycopg.conninfo import conninfo_to_dict
-
-
-# سازگاری psycopg با event loop در ویندوز
-if os.name == "nt":
-    asyncio.set_event_loop_policy(
-        asyncio.WindowsSelectorEventLoopPolicy()
-    )
-
-
-# بارگذاری تنظیمات دیتابیس تست، قبل از import کردن برنامه
-PROJECT_ROOT = Path(__file__).resolve().parents[1]
-TEST_ENV_FILE = PROJECT_ROOT / ".env.test"
-
-if not TEST_ENV_FILE.is_file():
-    pytest.skip("Integration tests require a dedicated .env.test", allow_module_level=True)
-
-test_config = dotenv_values(TEST_ENV_FILE)
-database_url = test_config.get("DATABASE_URL")
-if not database_url or conninfo_to_dict(database_url).get("dbname") != "spatial_test_db":
-    raise RuntimeError("Tests must use the dedicated spatial_test_db database.")
 
 import backend.services.context_service as context_service
-from backend.config.settings import settings
-
-
-from fastapi.testclient import TestClient
-from backend.main import app
-
 
 BASE_URL = "/api/v1"
+pytestmark = pytest.mark.postgis
 
 
 @pytest.fixture(scope="module")
-def client():
-    # conftest may already have imported the app and loaded .env. Explicitly
-    # override its settings only for this integration-test module.
-    with psycopg.connect(database_url) as connection:
-        assert connection.execute("SELECT current_database()").fetchone()[0] == "spatial_test_db"
-    with pytest.MonkeyPatch.context() as patch:
-        patch.setattr(settings, "DATABASE_URL", database_url)
-        patch.setattr(settings, "DB_POOL_MIN_SIZE", int(test_config.get("DB_POOL_MIN_SIZE") or 2))
-        patch.setattr(settings, "DB_POOL_MAX_SIZE", int(test_config.get("DB_POOL_MAX_SIZE") or 10))
-        with TestClient(app) as test_client:
-            yield test_client
+def client(postgis_client):
+    return postgis_client
 
 
 def response_data(response):
@@ -349,6 +312,68 @@ def test_delete_feature(client, test_layer):
 # ---------------------------------------------------------
 
 
+def test_postgis_ready(client):
+    response = client.get(f"{BASE_URL}/ready")
+    assert response.status_code == 200, response.text
+    assert response.json() == {"success": True, "data": {"status": "ready"}}
+
+
+def test_nearby(client, test_layer):
+    layer_id = test_layer["id"]
+    feature = create_feature(client, layer_id)
+    response = client.get(
+        f"{BASE_URL}/spatial/nearby",
+        params={"lat": 35.6892, "lng": 51.389, "radius": 500, "layer_id": layer_id},
+    )
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["success"] is True
+    assert body["data"]["type"] == "FeatureCollection"
+    assert body["meta"]["count"] == body["meta"]["total"] == 1
+    assert body["data"]["features"][0]["id"] == feature["id"]
+    assert body["data"]["features"][0]["properties"]["distance_m"] == pytest.approx(0, abs=1e-3)
+
+    outside = client.get(
+        f"{BASE_URL}/spatial/nearby",
+        params={"lat": 35.7, "lng": 51.4, "radius": 500, "layer_id": layer_id},
+    )
+    assert outside.status_code == 200, outside.text
+    assert outside.json()["meta"]["total"] == 0
+    assert outside.json()["data"]["features"] == []
+
+
+def test_nearby_pagination(client, test_layer):
+    layer_id = test_layer["id"]
+    first = create_feature(client, layer_id, properties={"category": "clinic"})
+    second = create_feature(client, layer_id, properties={"category": "clinic"})
+    create_feature(client, layer_id, properties={"category": "school"})
+    params = {"lat": 35.6892, "lng": 51.389, "radius": 500,
+              "layer_id": layer_id, "category": "clinic", "limit": 1}
+    ids = []
+    for offset in (0, 1):
+        response = client.get(f"{BASE_URL}/spatial/nearby",
+                              params={**params, "offset": offset})
+        assert response.status_code == 200, response.text
+        body = response.json()
+        assert body["meta"] == {"count": 1, "total": 2, "limit": 1, "offset": offset}
+        ids.append(body["data"]["features"][0]["id"])
+    assert set(ids) == {first["id"], second["id"]}
+
+
+def test_nearest(client, test_layer):
+    layer_id = test_layer["id"]
+    feature = create_feature(client, layer_id)
+    response = client.get(
+        f"{BASE_URL}/spatial/nearest",
+        params={"lat": 35.6892, "lng": 51.389, "layer_id": layer_id, "k": 1},
+    )
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["meta"]["count"] == 1
+    assert body["data"]["features"][0]["id"] == feature["id"]
+    assert body["data"]["features"][0]["properties"]["distance_m"] == pytest.approx(0, abs=1e-3)
+
+
 def test_distance(client):
     response = client.get(
         f"{BASE_URL}/spatial/distance",
@@ -470,7 +495,9 @@ def test_method_not_allowed(client):
 # ---------------------------------------------------------
 
 
-def test_ndvi_statistics(client):
+@pytest.mark.skipif(os.getenv("TASK6_SYNTHETIC_RASTERS") == "1",
+                    reason="Exact statistics require the original real NDVI dataset.")
+def test_ndvi_statistics(client, ndvi_raster):
     response = client.get(f"{BASE_URL}/ndvi/statistics")
 
     assert response.status_code == 200, response.text
@@ -497,7 +524,7 @@ def test_ndvi_statistics(client):
     )
 
 
-def test_ndvi_at_valid_point(client):
+def test_ndvi_at_valid_point(client, ndvi_raster):
     response = client.get(
         f"{BASE_URL}/ndvi/at-point",
         params={
@@ -516,7 +543,7 @@ def test_ndvi_at_valid_point(client):
     assert data["date"] == "2021-09-14"
 
 
-def test_ndvi_outside_raster(client):
+def test_ndvi_outside_raster(client, ndvi_raster):
     response = client.get(
         f"{BASE_URL}/ndvi/at-point",
         params={
@@ -544,7 +571,9 @@ def test_ndvi_invalid_coordinates(client):
 # ---------------------------------------------------------
 
 
-def test_lst_statistics(client):
+@pytest.mark.skipif(os.getenv("TASK6_SYNTHETIC_RASTERS") == "1",
+                    reason="Exact statistics require the original real LST dataset.")
+def test_lst_statistics(client, lst_raster):
     response = client.get(f"{BASE_URL}/lst/statistics")
 
     assert response.status_code == 200, response.text
@@ -567,7 +596,7 @@ def test_lst_statistics(client):
     assert data["standard_deviation"] == 4.31
 
 
-def test_lst_at_valid_point(client):
+def test_lst_at_valid_point(client, lst_raster):
     response = client.get(
         f"{BASE_URL}/lst/at-point",
         params={
@@ -587,7 +616,7 @@ def test_lst_at_valid_point(client):
     assert data["date"] == "2021-09-13"
 
 
-def test_lst_outside_raster(client):
+def test_lst_outside_raster(client, lst_raster):
     response = client.get(
         f"{BASE_URL}/lst/at-point",
         params={
@@ -710,7 +739,7 @@ def context_test_data(client, monkeypatch):
 # ---------------------------------------------------------
 
 
-def test_context_at_valid_point(client, context_test_data):
+def test_context_at_valid_point(client, ndvi_raster, lst_raster, landcover_raster, context_test_data):
     response = client.get(
         f"{BASE_URL}/context",
         params={
@@ -869,7 +898,7 @@ def test_combined_feature_filters(client, test_layer):
     assert properties["category"] == "health"
 
 
-def test_filter_features_by_date(client, test_layer):
+def test_filter_features_by_date(client, test_layer, database_url):
     layer_id = test_layer["id"]
 
     # Set source_date directly in the test database.
