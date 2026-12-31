@@ -1,0 +1,51 @@
+[
+  {
+    "name": "T12 Hospitals",
+    "title": "Task 12 fixture: hospital points",
+    "description": "Deterministic Point layer: 8 features inside the central bbox, 4 outside. fclass counts: 5 hospital, 4 clinic, 3 pharmacy.",
+    "geometry_type": "POINT",
+    "source": "task12-fixtures",
+    "source_date": "2021-09-14",
+    "srid": 4326,
+    "features": [
+      {"properties": {"name": "T12 Hospital 01", "category": "hospital", "fclass": "hospital"}, "geometry": {"type": "Point", "coordinates": [51.32, 35.64]}},
+      {"properties": {"name": "T12 Hospital 02", "category": "hospital", "fclass": "clinic"}, "geometry": {"type": "Point", "coordinates": [51.38, 35.64]}},
+      {"properties": {"name": "T12 Pharmacy 03", "category": "hospital", "fclass": "pharmacy"}, "geometry": {"type": "Point", "coordinates": [51.32, 35.70]}},
+      {"properties": {"name": "T12 Hospital 04", "category": "hospital", "fclass": "hospital"}, "geometry": {"type": "Point", "coordinates": [51.38, 35.70]}},
+      {"properties": {"name": "T12 Clinic 05", "category": "hospital", "fclass": "clinic"}, "geometry": {"type": "Point", "coordinates": [51.35, 35.66]}},
+      {"properties": {"name": "T12 Pharmacy 06", "category": "hospital", "fclass": "pharmacy"}, "geometry": {"type": "Point", "coordinates": [51.35, 35.68]}},
+      {"properties": {"name": "T12 Hospital 07", "category": "hospital", "fclass": "hospital"}, "geometry": {"type": "Point", "coordinates": [51.31, 35.63]}},
+      {"properties": {"name": "T12 Clinic 08", "category": "hospital", "fclass": "clinic"}, "geometry": {"type": "Point", "coordinates": [51.39, 35.71]}},
+      {"properties": {"name": "T12 Hospital 09", "category": "hospital", "fclass": "hospital"}, "geometry": {"type": "Point", "coordinates": [51.20, 35.80]}},
+      {"properties": {"name": "T12 Clinic 10", "category": "hospital", "fclass": "clinic"}, "geometry": {"type": "Point", "coordinates": [51.50, 35.55]}},
+      {"properties": {"name": "T12 Pharmacy 11", "category": "hospital", "fclass": "pharmacy"}, "geometry": {"type": "Point", "coordinates": [51.05, 35.50]}},
+      {"properties": {"name": "T12 Hospital 12", "category": "hospital", "fclass": "hospital"}, "geometry": {"type": "Point", "coordinates": [51.74, 35.89]}}
+    ]
+  },
+  {
+    "name": "T12 Parks",
+    "title": "Task 12 fixture: park polygons",
+    "description": "Deterministic Polygon layer for simplification checks. Park A has one redundant vertex removable by ST_Simplify with tolerance 0.02.",
+    "geometry_type": "POLYGON",
+    "source": "task12-fixtures",
+    "source_date": "2021-09-14",
+    "srid": 4326,
+    "features": [
+      {"properties": {"name": "T12 Park A", "category": "park", "fclass": "park"}, "geometry": {"type": "Polygon", "coordinates": [[[51.32, 35.65], [51.36, 35.65], [51.35, 35.665], [51.36, 35.68], [51.32, 35.68], [51.32, 35.65]]]}},
+      {"properties": {"name": "T12 Park B", "category": "park", "fclass": "garden"}, "geometry": {"type": "Polygon", "coordinates": [[[51.55, 35.85], [51.56, 35.85], [51.56, 35.86], [51.55, 35.86], [51.55, 35.85]]]}}
+    ]
+  },
+  {
+    "name": "T12 Streets",
+    "title": "Task 12 fixture: street lines",
+    "description": "Deterministic LineString layer: one line inside the central bbox, one outside.",
+    "geometry_type": "LINESTRING",
+    "source": "task12-fixtures",
+    "source_date": "2021-09-14",
+    "srid": 4326,
+    "features": [
+      {"properties": {"name": "T12 Street A", "category": "street", "fclass": "primary"}, "geometry": {"type": "LineString", "coordinates": [[51.31, 35.63], [51.33, 35.66], [51.37, 35.70]]}},
+      {"properties": {"name": "T12 Street B", "category": "street", "fclass": "residential"}, "geometry": {"type": "LineString", "coordinates": [[51.10, 35.52], [51.15, 35.55]]}}
+    ]
+  }
+]
