@@ -1,0 +1,114 @@
+### Task 12 sample requests — Spatial API Backend
+### Works with VS Code "REST Client" or JetBrains HTTP client.
+### Base URL when running locally:
+@host = http://127.0.0.1:8000
+
+### ---------------------------------------------------------------- health
+GET {{host}}/api/v1/health
+
+### Readiness (database check)
+GET {{host}}/api/v1/ready
+
+### ---------------------------------------------------------------- layers
+### List layers (default page)
+GET {{host}}/api/v1/layers
+
+### Layer by id
+GET {{host}}/api/v1/layers/1
+
+### Unknown layer -> 404 NOT_FOUND envelope
+GET {{host}}/api/v1/layers/999999
+
+### ---------------------------------------------------------------- features
+### List features of a layer (full envelope with meta)
+GET {{host}}/api/v1/layers/1/features
+
+### BBox filter (minLng,minLat,maxLng,maxLat in WGS84)
+GET {{host}}/api/v1/layers/1/features?bbox=51.30,35.62,51.40,35.72
+
+### Category / class filters (exact, case-sensitive)
+GET {{host}}/api/v1/layers/1/features?category=hospital&class=pharmacy
+
+### Pagination
+GET {{host}}/api/v1/layers/1/features?limit=5&offset=5
+
+### Geometry simplification (0–0.01 degrees)
+GET {{host}}/api/v1/layers/1/features?simplify_tolerance=0.01
+
+### Combined query with X-Request-ID echo
+GET {{host}}/api/v1/layers/1/features?bbox=51.30,35.62,51.40,35.72&limit=3
+X-Request-ID: manual-test-001
+
+### Single feature
+GET {{host}}/api/v1/layers/1/features/1
+
+### ---------------------------------------------------------------- spatial
+### Nearby (sorted by distance)
+GET {{host}}/api/v1/spatial/nearby?lat=35.70&lng=51.40&radius=2000
+
+### Distance between two points
+GET {{host}}/api/v1/spatial/distance?lat1=35.70&lng1=51.40&lat2=35.72&lng2=51.42
+
+### ---------------------------------------------------------------- validation errors
+### 422 VALIDATION_ERROR — non numeric latitude
+GET {{host}}/api/v1/spatial/nearby?lat=abc&lng=51.4&radius=1
+
+### 422 VALIDATION_ERROR — missing required parameter
+GET {{host}}/api/v1/spatial/nearby?lat=35.7&lng=51.4
+
+### 422 VALIDATION_ERROR — limit above documented maximum (1000)
+GET {{host}}/api/v1/layers/1/features?limit=1001
+
+### 422 VALIDATION_ERROR — simplify_tolerance above maximum (0.01)
+GET {{host}}/api/v1/layers/1/features?simplify_tolerance=0.02
+
+### 400 INVALID_BBOX — wrong number of bbox values
+GET {{host}}/api/v1/layers/1/features?bbox=1,2,3
+
+### 400 INVALID_BBOX — coordinates out of range
+GET {{host}}/api/v1/layers/1/features?bbox=181,0,182,1
+
+### 400 BAD_REQUEST — malformed JSON body
+POST {{host}}/api/v1/spatial/within
+Content-Type: application/json
+
+{bad
+
+### 422 VALIDATION_ERROR — unclosed polygon ring
+POST {{host}}/api/v1/spatial/within
+Content-Type: application/json
+
+{
+  "geometry": {
+    "type": "Polygon",
+    "coordinates": [[[51.3, 35.6], [51.4, 35.6], [51.4, 35.7], [51.3, 35.7]]]
+  },
+  "limit": 10
+}
+
+### 404 NOT_FOUND — unknown route
+GET {{host}}/api/v1/no/such/route
+
+### 405 METHOD_NOT_ALLOWED
+DELETE {{host}}/api/v1/health
+
+### ---------------------------------------------------------------- raster analysis (needs data/processed/raster)
+### NDVI statistics
+GET {{host}}/api/v1/ndvi/statistics?bbox=51.3,35.6,51.4,35.7
+
+### NDVI at point
+GET {{host}}/api/v1/ndvi/at-point?lat=35.70&lng=51.40
+
+### ---------------------------------------------------------------- GeoAI
+### Available models
+GET {{host}}/api/v1/models
+
+### Prediction (precomputed catalog lookup)
+POST {{host}}/api/v1/predict
+Content-Type: application/json
+
+{
+  "lat": 35.70,
+  "lon": 51.40,
+  "task": "flood_risk"
+}
